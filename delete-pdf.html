@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Delete PDF Pages - Nitesh Tools</title>
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+  .container { 
+            max-width: 700px; margin: 0 auto; background: white; 
+            border-radius: 15px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+  .header { text-align: center; margin-bottom: 20px; }
+  .header h1 { color: #667eea; font-size: 28px; }
+  .back-btn { 
+            display: inline-block; margin-bottom: 20px; color: #667eea; 
+            text-decoration: none; font-weight: 600;
+        }
+  .upload-box { 
+            border: 3px dashed #667eea; border-radius: 10px; 
+            padding: 40px; text-align: center; cursor: pointer; margin-bottom: 20px;
+        }
+  .upload-box:hover { background: #f8f9ff; }
+  .upload-box input { display: none; }
+  .controls { display: none; margin-top: 20px; }
+  .info { padding: 15px; background: #f8f9ff; border-radius: 8px; margin: 15px 0; text-align: center; }
+  .page-grid { 
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); 
+            gap: 10px; margin: 20px 0;
+        }
+  .page-check { 
+            background: #f8f9ff; padding: 15px; border-radius: 8px; 
+            text-align: center; cursor: pointer; border: 2px solid transparent;
+        }
+  .page-check.delete { background: #ff4757; color: white; border-color: #ff4757; }
+        button { 
+            width: 100%; padding: 15px; background: #ff4757; color: white; 
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #e84118; }
+  .download-btn { background: #28a745!important; display: none; }
+  .loading { display: none; text-align: center; color: #667eea; font-weight: 600; margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-btn">← Back to Home</a>
+        <div class="header">
+            <h1>🗑️ Delete PDF Pages</h1>
+            <p>PDF se unwanted pages hatao</p>
+        </div>
+
+        <div class="upload-box" onclick="document.getElementById('pdfInput').click()">
+            <p style="font-size: 18px; color: #667eea;">📁 PDF Upload Karo</p>
+            <input type="file" id="pdfInput" accept=".pdf">
+        </div>
+
+        <div class="controls" id="controls">
+            <div class="info" id="pdfInfo">PDF load ho rahi hai...</div>
+            <div class="info">Jin pages ko delete karna hai unpe click karo:</div>
+            <div class="page-grid" id="pageGrid"></div>
+            
+            <button onclick="deletePages()">Delete Selected Pages</button>
+            <div class="loading" id="loading">Processing... ⏳</div>
+            <button class="download-btn" id="downloadBtn" onclick="downloadPDF()">⬇️ Download New PDF</button>
+        </div>
+    </div>
+
+    <script>
+        let pdfDoc = null;
+        let pagesToDelete = new Set();
+        let newPdfBytes = null;
+
+        document.getElementById('pdfInput').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const arrayBuffer = await file.arrayBuffer();
+                pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer);
+                document.getElementById('pdfInfo').textContent = `PDF loaded: ${pdfDoc.getPageCount()} pages`;
+                document.getElementById('controls').style.display = 'block';
+                renderPageGrid();
+            }
+        });
+
+        function renderPageGrid() {
+            const grid = document.getElementById('pageGrid');
+            grid.innerHTML = '';
+            pagesToDelete.clear();
+            for (let i = 1; i <= pdfDoc.getPageCount(); i++) {
+                const div = document.createElement('div');
+                div.className = 'page-check';
+                div.textContent = `Page ${i}`;
+                div.onclick = () => toggleDelete(i, div);
+                grid.appendChild(div);
+            }
+        }
+
+        function toggleDelete(pageNum, div) {
+            if (pagesToDelete.has(pageNum)) {
+                pagesToDelete.delete(pageNum);
+                div.classList.remove('delete');
+            } else {
+                pagesToDelete.add(pageNum);
+                div.classList.add('delete');
+            }
+        }
+
+        async function deletePages() {
+            if (pagesToDelete.size === 0) {
+                alert('Kam se kam 1 page select karo delete karne ke liye!');
+                return;
+            }
+            if (pagesToDelete.size === pdfDoc.getPageCount()) {
+                alert('Saare pages delete nahi kar sakte!');
+                return;
+            }
+
+            document.getElementById('loading').style.display = 'block';
+            const newPdf = await PDFLib.PDFDocument.create();
+            
+            for (let i = 0; i < pdfDoc.getPageCount(); i++) {
+                if (!pagesToDelete.has(i + 1)) {
+                    const [copiedPage] = await newPdf.copyPages(pdfDoc, [i]);
+                    newPdf.addPage(copiedPage);
+                }
+            }
+
+            newPdfBytes = await newPdf.save();
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('downloadBtn').style.display = 'block';
+            alert(`${pagesToDelete.size} pages delete ho gaye! 🎉`);
+        }
+
+        function downloadPDF() {
+            const blob = new Blob([newPdfBytes], { type: 'application/pdf' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'nitesh-tools-deleted-pages.pdf';
+            link.click();
+        }
+    </script>
+</body>
+</html>

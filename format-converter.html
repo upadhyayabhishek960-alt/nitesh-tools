@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Format Converter - Nitesh Tools</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+.container { 
+            max-width: 700px; margin: 0 auto; background: white; 
+            border-radius: 15px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+.header { text-align: center; margin-bottom: 20px; }
+.header h1 { color: #667eea; font-size: 28px; }
+.back-btn { 
+            display: inline-block; margin-bottom: 20px; color: #667eea; 
+            text-decoration: none; font-weight: 600;
+        }
+.upload-box { 
+            border: 3px dashed #667eea; border-radius: 10px; 
+            padding: 40px; text-align: center; cursor: pointer; margin-bottom: 20px;
+        }
+.upload-box:hover { background: #f8f9ff; }
+.upload-box input { display: none; }
+.controls { display: none; margin-top: 20px; }
+.info { padding: 15px; background: #f8f9ff; border-radius: 8px; margin: 15px 0; text-align: center; }
+.format-select { margin: 20px 0; }
+.format-select label { display: block; margin-bottom: 10px; font-weight: 600; }
+.format-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.format-btn { 
+            padding: 15px; background: #f8f9ff; border: 2px solid #ddd; 
+            border-radius: 8px; cursor: pointer; font-weight: 600; transition: 0.3s;
+        }
+.format-btn.selected { background: #667eea; color: white; border-color: #667eea; }
+.format-btn:hover { border-color: #667eea; }
+.preview { text-align: center; margin: 20px 0; }
+.preview img { max-width: 100%; max-height: 300px; border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        button { 
+            width: 100%; padding: 15px; background: #667eea; color: white; 
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #5a6fd8; }
+.download-btn { background: #28a745!important; display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-btn">← Back to Home</a>
+        <div class="header">
+            <h1>🔄 Format Converter</h1>
+            <p>JPG ↔ PNG ↔ WEBP me convert karo - 100% Free</p>
+        </div>
+
+        <div class="upload-box" onclick="document.getElementById('imageInput').click()">
+            <p style="font-size: 18px; color: #667eea;">📁 Image Upload Karo</p>
+            <p style="color: #999; margin-top: 10px;">JPG, PNG, WEBP supported</p>
+            <input type="file" id="imageInput" accept="image/*">
+        </div>
+
+        <div class="controls" id="controls">
+            <div class="info" id="fileInfo"></div>
+            
+            <div class="format-select">
+                <label>Convert Karo:</label>
+                <div class="format-grid">
+                    <div class="format-btn" onclick="selectFormat('jpeg', this)">JPG</div>
+                    <div class="format-btn" onclick="selectFormat('png', this)">PNG</div>
+                    <div class="format-btn" onclick="selectFormat('webp', this)">WEBP</div>
+                </div>
+            </div>
+
+            <div class="preview" id="preview"></div>
+            
+            <button onclick="convertFormat()" id="convertBtn" style="display: none;">Convert Karo</button>
+            <button class="download-btn" id="downloadBtn" onclick="downloadImage()">⬇️ Download Image</button>
+        </div>
+    </div>
+
+    <script>
+        let originalImage = null;
+        let selectedFormat = null;
+        let convertedBlob = null;
+        let originalName = '';
+
+        document.getElementById('imageInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                originalName = file.name.split('.')[0];
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const img = new Image();
+                    img.onload = function() {
+                        originalImage = img;
+                        document.getElementById('fileInfo').textContent = 
+                            `File: ${file.name} | Size: ${(file.size/1024).toFixed(2)} KB | ${img.width}x${img.height}px`;
+                        document.getElementById('controls').style.display = 'block';
+                        document.getElementById('preview').innerHTML = `<img src="${event.target.result}" alt="Preview">`;
+                    }
+                    img.src = event.target.result;
+                }
+                reader.readAsDataURL(file);
+            }
+        });
+
+        function selectFormat(format, btn) {
+            selectedFormat = format;
+            document.querySelectorAll('.format-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            document.getElementById('convertBtn').style.display = 'block';
+        }
+
+        function convertFormat() {
+            if (!originalImage ||!selectedFormat) {
+                alert('Format select karo!');
+                return;
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = originalImage.width;
+            canvas.height = originalImage.height;
+            const ctx = canvas.getContext('2d');
+            
+            // PNG ke liye white background add karo warna transparent ho jayega
+            if (selectedFormat === 'jpeg') {
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+            
+            ctx.drawImage(originalImage, 0, 0);
+            
+            const mimeType = `image/${selectedFormat}`;
+            const quality = selectedFormat === 'jpeg'? 0.95 : 1.0;
+            
+            canvas.toBlob(function(blob) {
+                convertedBlob = blob;
+                const url = URL.createObjectURL(blob);
+                document.getElementById('preview').innerHTML = `<img src="${url}" alt="Converted">`;
+                document.getElementById('downloadBtn').style.display = 'block';
+                document.getElementById('fileInfo').textContent += ` | New Size: ${(blob.size/1024).toFixed(2)} KB`;
+            }, mimeType, quality);
+        }
+
+        function downloadImage() {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(convertedBlob);
+            const ext = selectedFormat === 'jpeg'? 'jpg' : selectedFormat;
+            link.download = `${originalName}-nitesh-tools.${ext}`;
+            link.click();
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rotate PDF - Nitesh Tools</title>
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+.container { 
+            max-width: 1000px; margin: 0 auto; background: white; 
+            border-radius: 15px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+.header { text-align: center; margin-bottom: 20px; }
+.header h1 { color: #667eea; font-size: 28px; }
+.back-btn { 
+            display: inline-block; margin-bottom: 20px; color: #667eea; 
+            text-decoration: none; font-weight: 600;
+        }
+.upload-box { 
+            border: 3px dashed #667eea; border-radius: 10px; 
+            padding: 40px; text-align: center; cursor: pointer; margin-bottom: 20px;
+        }
+.upload-box:hover { background: #f8f9ff; }
+.upload-box input { display: none; }
+.controls { display: none; margin-top: 20px; }
+.info { padding: 15px; background: #f8f9ff; border-radius: 8px; margin: 15px 0; text-align: center; }
+.pages-grid { 
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); 
+            gap: 20px; margin: 20px 0;
+        }
+.page-card { 
+            background: #f8f9ff; border-radius: 10px; padding: 15px; 
+            text-align: center; border: 2px solid transparent;
+        }
+.page-card canvas { 
+            width: 100%; border-radius: 5px; margin-bottom: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+.page-controls { display: flex; gap: 5px; justify-content: center; }
+.rotate-btn { 
+            flex: 1; padding: 8px; background: #667eea; color: white; 
+            border: none; border-radius: 5px; cursor: pointer; font-size: 18px;
+        }
+.rotate-btn:hover { background: #5a6fd8; }
+.degree { font-weight: 600; color: #667eea; margin: 5px 0; }
+        button.main-btn { 
+            width: 100%; padding: 15px; background: #667eea; color: white; 
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+        button.main-btn:hover { background: #5a6fd8; }
+.download-btn { background: #28a745!important; display: none; }
+.loading { display: none; text-align: center; color: #667eea; font-weight: 600; margin: 20px 0; }
+.global-controls { 
+            display: flex; gap: 10px; margin: 20px 0; flex-wrap: wrap;
+        }
+.global-controls button { 
+            flex: 1; min-width: 150px; padding: 12px; 
+            background: #f8f9ff; color: #667eea; border: 2px solid #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-btn">← Back to Home</a>
+        <div class="header">
+            <h1>🔄 Rotate PDF</h1>
+            <p>PDF ke pages ko rotate karo - 90°, 180°, 270°</p>
+        </div>
+
+        <div class="upload-box" onclick="document.getElementById('pdfInput').click()">
+            <p style="font-size: 18px; color: #667eea;">📁 PDF Upload Karo</p>
+            <input type="file" id="pdfInput" accept=".pdf">
+        </div>
+
+        <div class="controls" id="controls">
+            <div class="info" id="pdfInfo"></div>
+            
+            <div class="global-controls">
+                <button onclick="rotateAll(90)">↻ Sab 90° Right</button>
+                <button onclick="rotateAll(-90)">↺ Sab 90° Left</button>
+                <button onclick="rotateAll(180)">↕️ Sab 180°</button>
+            </div>
+            
+            <div class="pages-grid" id="pagesGrid"></div>
+            
+            <button class="main-btn" onclick="savePDF()">💾 Save Rotated PDF</button>
+            <div class="loading" id="loading">PDF save ho raha hai... ⏳</div>
+            <button class="main-btn download-btn" id="downloadBtn" onclick="downloadPDF()">⬇️ Download PDF</button>
+        </div>
+    </div>
+
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        
+        let pdfDoc = null;
+        let originalPdfBytes = null;
+        let pageRotations = [];
+        let newPdfBytes = null;
+
+        document.getElementById('pdfInput').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const arrayBuffer = await file.arrayBuffer();
+                originalPdfBytes = arrayBuffer;
+                pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer);
+                pageRotations = new Array(pdfDoc.getPageCount()).fill(0);
+                
+                document.getElementById('pdfInfo').textContent = `PDF loaded: ${pdfDoc.getPageCount()} pages`;
+                document.getElementById('controls').style.display = 'block';
+                
+                await renderPages(arrayBuffer);
+            }
+        });
+
+        async function renderPages(arrayBuffer) {
+            const pdf = await pdfjsLib.getDocument({data: arrayBuffer}).promise;
+            const grid = document.getElementById('pagesGrid');
+            grid.innerHTML = '';
+            
+            for (let i = 1; i <= pdf.numPages; i++) {
+                const page = await pdf.getPage(i);
+                const viewport = page.getViewport({ scale: 0.5 });
+                
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('2d');
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+                
+                await page.render({ canvasContext: context, viewport: viewport }).promise;
+                
+                const card = document.createElement('div');
+                card.className = 'page-card';
+                card.innerHTML = `
+                    <canvas id="canvas-${i}"></canvas>
+                    <div class="degree" id="degree-${i}">Page ${i} - 0°</div>
+                    <div class="page-controls">
+                        <button class="rotate-btn" onclick="rotatePage(${i}, -90)">↺</button>
+                        <button class="rotate-btn" onclick="rotatePage(${i}, 90)">↻</button>
+                    </div>
+                `;
+                grid.appendChild(card);
+                document.getElementById(`canvas-${i}`).getContext('2d').drawImage(canvas, 0, 0);
+            }
+        }
+
+        function rotatePage(pageNum, degrees) {
+            const index = pageNum - 1;
+            pageRotations[index] = (pageRotations[index] + degrees + 360) % 360;
+            document.getElementById(`degree-${pageNum}`).textContent = `Page ${pageNum} - ${pageRotations[index]}°`;
+            
+            const canvas = document.getElementById(`canvas-${pageNum}`);
+            canvas.style.transform = `rotate(${pageRotations[index]}deg)`;
+        }
+
+        function rotateAll(degrees) {
+            for (let i = 1; i <= pageRotations.length; i++) {
+                rotatePage(i, degrees);
+            }
+        }
+
+        async function savePDF() {
+            document.getElementById('loading').style.display = 'block';
+            
+            const pdfDoc = await PDFLib.PDFDocument.load(originalPdfBytes);
+            const pages = pdfDoc.getPages();
+            
+            pages.forEach((page, index) => {
+                if (pageRotations[index]!== 0) {
+                    page.setRotation(PDFLib.degrees(pageRotations[index]));
+                }
+            });
+            
+            newPdfBytes = await pdfDoc.save();
+            
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('downloadBtn').style.display = 'block';
+            alert('PDF rotate ho gaya! 🎉');
+        }
+
+        function downloadPDF() {
+            const blob = new Blob([newPdfBytes], { type: 'application/pdf' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'nitesh-tools-rotated.pdf';
+            link.click();
+        }
+    </script>
+</body>
+</html>

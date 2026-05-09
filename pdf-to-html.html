@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF to HTML - Nitesh Tools</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+.container { 
+            max-width: 800px; margin: 0 auto; background: white; 
+            border-radius: 15px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+.header { text-align: center; margin-bottom: 20px; }
+.header h1 { color: #667eea; font-size: 28px; }
+.back-btn { 
+            display: inline-block; margin-bottom: 20px; color: #667eea; 
+            text-decoration: none; font-weight: 600;
+        }
+.upload-box { 
+            border: 3px dashed #667eea; border-radius: 10px; 
+            padding: 40px; text-align: center; cursor: pointer; margin-bottom: 20px;
+        }
+.upload-box:hover { background: #f8f9ff; }
+.upload-box input { display: none; }
+.controls { display: none; margin-top: 20px; }
+.info { padding: 15px; background: #f8f9ff; border-radius: 8px; margin: 15px 0; text-align: center; }
+.warning { background: #fff3cd; color: #856404; }
+.options { 
+            display: grid; grid-template-columns: 1fr 1fr; gap: 15px; 
+            margin: 20px 0; padding: 15px; background: #f8f9ff; border-radius: 8px;
+        }
+.checkbox-group { display: flex; align-items: center; gap: 10px; }
+.checkbox-group input[type="checkbox"] { width: 20px; height: 20px; cursor: pointer; }
+.preview-box { 
+            max-height: 400px; overflow: auto; padding: 15px; 
+            background: #f8f9ff; border-radius: 8px; margin: 15px 0;
+            border: 2px solid #ddd;
+        }
+        button { 
+            width: 100%; padding: 15px; background: #667eea; color: white; 
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #5a6fd8; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+.download-btn { background: #28a745!important; display: none; }
+.loading { display: none; text-align: center; color: #667eea; font-weight: 600; margin: 20px 0; }
+.progress { 
+            width: 100%; height: 8px; background: #f0f0f0; 
+            border-radius: 10px; overflow: hidden; margin: 10px 0; display: none;
+        }
+.progress-bar { 
+            height: 100%; background: #667eea; width: 0%; 
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-btn">← Back to Home</a>
+        <div class="header">
+            <h1>📄➡️🌐 PDF to HTML</h1>
+            <p>PDF ko webpage me convert karo</p>
+        </div>
+
+        <div class="info warning">⚠️ Note: Complex layouts/images perfect convert nahi honge. Text-based PDF ke liye best hai.</div>
+
+        <div class="upload-box" onclick="document.getElementById('pdfInput').click()">
+            <p style="font-size: 18px; color: #667eea;">📁 PDF Upload Karo</p>
+            <input type="file" id="pdfInput" accept=".pdf">
+        </div>
+
+        <div class="controls" id="controls">
+            <div class="info" id="pdfInfo"></div>
+            
+            <div class="options">
+                <div class="checkbox-group">
+                    <input type="checkbox" id="includeImages" checked>
+                    <label for="includeImages">Images include karo</label>
+                </div>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="separatePages" checked>
+                    <label for="separatePages">Har page alag HTML file</label>
+                </div>
+            </div>
+            
+            <button onclick="convertToHTML()" id="convertBtn">🔄 Convert to HTML</button>
+            <div class="loading" id="loading">HTML ban raha hai... ⏳</div>
+            <div class="progress" id="progress"><div class="progress-bar" id="progressBar"></div></div>
+            
+            <div class="preview-box" id="previewBox" style="display: none;">
+                <h3 style="margin-bottom: 10px;">HTML Preview:</h3>
+                <div id="previewHTML"></div>
+            </div>
+            
+            <button class="download-btn" id="downloadBtn" onclick="downloadHTML()">⬇️ Download HTML (ZIP)</button>
+        </div>
+    </div>
+
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        
+        let pdfDoc = null;
+        let htmlFiles = [];
+        let fileName = '';
+
+        document.getElementById('pdfInput').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                fileName = file.name.replace('.pdf', '');
+                const arrayBuffer = await file.arrayBuffer();
+                pdfDoc = await pdfjsLib.getDocument({data: arrayBuffer}).promise;
+                
+                document.getElementById('pdfInfo').textContent = `File: ${file.name} | Pages: ${pdfDoc.numPages}`;
+                document.getElementById('controls').style.display = 'block';
+                document.getElementById('previewBox').style.display = 'none';
+                document.getElementById('downloadBtn').style.display = 'none';
+            }
+        });
+
+        async function convertToHTML() {
+            if (!pdfDoc) {
+                alert('Pehle PDF upload karo!');
+                return;
+            }
+
+            document.getElementById('convertBtn').disabled = true;
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('progress').style.display = 'block';
+            htmlFiles = [];
+
+            const includeImages = document.getElementById('includeImages').checked;
+            const separatePages = document.getElementById('separatePages').checked;
+            const numPages = pdfDoc.numPages;
+
+            try {
+                let fullHTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${fileName} - Converted from PDF</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; line-height: 1.6; }
+       .page { page-break-after: always; margin-bottom: 40px; border-bottom: 2px dashed #ccc; padding-bottom: 20px; }
+       .page:last-child { border-bottom: none; }
+        img { max-width: 100%; height: auto; margin: 10px 0; }
+        h1,h2,h3 { color: #667eea; }
+    </style>
+</head>
+<body>
+`;
+
+                for (let i = 1; i <= numPages; i++) {
+                    const page = await pdfDoc.getPage(i);
+                    const textContent = await page.getTextContent();
+                    const viewport = page.getViewport({ scale: 1.5 });
+                    
+                    let pageHTML = `<div class="page" id="page-${i}">\n<h2>Page ${i}</h2>\n`;
+                    
+                    // Extract text
+                    const items = textContent.items;
+                    let lastY = null;
+                    let lineText = '';
+                    
+                    items.forEach(item => {
+                        const y = Math.round(item.transform[5]);
+                        if (lastY!== null && Math.abs(y - lastY) > 5) {
+                            if (lineText.trim()) pageHTML += `<p>${lineText.trim()}</p>\n`;
+                            lineText = '';
+                        }
+                        lineText += item.str + ' ';
+                        lastY = y;
+                    });
+                    if (lineText.trim()) pageHTML += `<p>${lineText.trim()}</p>\n`;
+                    
+                    // Extract images if enabled
+                    if (includeImages) {
+                        const canvas = document.createElement('canvas');
+                        const context = canvas.getContext('2d');
+                        canvas.width = viewport.width;
+                        canvas.height = viewport.height;
+                        
+                        await page.render({ canvasContext: context, viewport: viewport }).promise;
+                        const imageData = canvas.toDataURL('image/png');
+                        pageHTML += `<img src="${imageData}" alt="Page ${i}">\n`;
+                    }
+                    
+                    pageHTML += `</div>\n`;
+                    
+                    if (separatePages) {
+                        const singlePageHTML = `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>${fileName} - Page ${i}</title>
+<style>body{font-family:Arial;max-width:800px;margin:0 auto;padding:20px;line-height:1.6}img{max-width:100%;height:auto}</style>
+</head><body>${pageHTML}</body></html>`;
+                        htmlFiles.push({ name: `page-${i}.html`, content: singlePageHTML });
+                    } else {
+                        fullHTML += pageHTML;
+                    }
+                    
+                    const progress = (i / numPages * 100).toFixed(0);
+                    document.getElementById('progressBar').style.width = progress + '%';
+                }
+                
+                if (!separatePages) {
+                    fullHTML += `\n</body>\n</html>`;
+                    htmlFiles.push({ name: `${fileName}.html`, content: fullHTML });
+                }
+                
+                // Show preview
+                document.getElementById('previewHTML').innerHTML = htmlFiles[0].content.substring(0, 2000) + '...';
+                document.getElementById('previewBox').style.display = 'block';
+                
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('progress').style.display = 'none';
+                document.getElementById('convertBtn').disabled = false;
+                document.getElementById('downloadBtn').style.display = 'block';
+                alert('HTML ban gaya! 🎉');
+                
+            } catch (error) {
+                console.error(error);
+                alert('Error: HTML convert nahi ho paya.');
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('progress').style.display = 'none';
+                document.getElementById('convertBtn').disabled = false;
+            }
+        }
+
+        async function downloadHTML() {
+            const zip = new JSZip();
+            
+            htmlFiles.forEach(file => {
+                zip.file(file.name, file.content);
+            });
+            
+            const blob = await zip.generateAsync({type: 'blob'});
+            saveAs(blob, `${fileName}-html.zip`);
+        }
+    </script>
+</body>
+</html>

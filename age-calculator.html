@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Age Calculator - Nitesh Tools</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+.container { 
+            max-width: 600px; margin: 0 auto; background: white; 
+            border-radius: 15px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+.header { text-align: center; margin-bottom: 20px; }
+.header h1 { color: #667eea; font-size: 28px; }
+.back-btn { 
+            display: inline-block; margin-bottom: 20px; color: #667eea; 
+            text-decoration: none; font-weight: 600;
+        }
+.input-group { margin: 20px 0; }
+.input-group label { display: block; margin-bottom: 8px; font-weight: 600; color: #333; }
+.input-group input { 
+            width: 100%; padding: 15px; border: 2px solid #ddd; 
+            border-radius: 8px; font-size: 16px;
+        }
+        button { 
+            width: 100%; padding: 15px; background: #667eea; color: white; 
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #5a6fd8; }
+.results { display: none; margin-top: 30px; }
+.result-box { 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+            color: white; padding: 25px; border-radius: 12px; text-align: center;
+            margin-bottom: 15px;
+        }
+.result-box h2 { font-size: 48px; margin: 10px 0; }
+.result-box p { font-size: 16px; opacity: 0.9; }
+.stats-grid { 
+            display: grid; grid-template-columns: repeat(3, 1fr); 
+            gap: 15px; margin: 20px 0;
+        }
+.stat-card { 
+            background: #f8f9ff; padding: 20px; border-radius: 10px; 
+            text-align: center; border: 2px solid #667eea;
+        }
+.stat-card h3 { color: #667eea; font-size: 32px; margin-bottom: 5px; }
+.stat-card p { color: #666; font-size: 14px; }
+.detail-box { 
+            background: #f8f9ff; padding: 20px; border-radius: 10px; 
+            margin: 15px 0;
+        }
+.detail-box h3 { color: #667eea; margin-bottom: 15px; }
+.detail-item { 
+            display: flex; justify-content: space-between; 
+            padding: 10px 0; border-bottom: 1px solid #ddd;
+        }
+.detail-item:last-child { border-bottom: none; }
+.detail-item span:first-child { font-weight: 600; color: #333; }
+.detail-item span:last-child { color: #667eea; font-weight: 600; }
+.birthday-countdown { 
+            background: #fff3cd; padding: 20px; border-radius: 10px; 
+            text-align: center; margin-top: 15px; border: 2px solid #ffc107;
+        }
+.birthday-countdown h3 { color: #856404; margin-bottom: 10px; }
+.birthday-countdown p { color: #856404; font-size: 24px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-btn">← Back to Home</a>
+        <div class="header">
+            <h1>🎂 Age Calculator</h1>
+            <p>Apni exact age calculate karo - Years, Months, Days me</p>
+        </div>
+
+        <div class="input-group">
+            <label>Date of Birth:</label>
+            <input type="date" id="dobInput" max="">
+        </div>
+
+        <div class="input-group">
+            <label>Calculate Age On (Optional):</label>
+            <input type="date" id="targetDate" placeholder="Aaj ki date">
+            <p style="font-size: 12px; color: #999; margin-top: 5px;">Khali chhodo for today's age</p>
+        </div>
+
+        <button onclick="calculateAge()">📊 Calculate Age</button>
+
+        <div class="results" id="results">
+            <div class="result-box">
+                <p>Your Age Is</p>
+                <h2 id="ageYears">0</h2>
+                <p>Years Old</p>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3 id="totalMonths">0</h3>
+                    <p>Months</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="totalWeeks">0</h3>
+                    <p>Weeks</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="totalDays">0</h3>
+                    <p>Days</p>
+                </div>
+            </div>
+
+            <div class="detail-box">
+                <h3>📅 Detailed Breakdown</h3>
+                <div class="detail-item">
+                    <span>Exact Age:</span>
+                    <span id="exactAge">-</span>
+                </div>
+                <div class="detail-item">
+                    <span>Total Hours:</span>
+                    <span id="totalHours">-</span>
+                </div>
+                <div class="detail-item">
+                    <span>Total Minutes:</span>
+                    <span id="totalMinutes">-</span>
+                </div>
+                <div class="detail-item">
+                    <span>Total Seconds:</span>
+                    <span id="totalSeconds">-</span>
+                </div>
+                <div class="detail-item">
+                    <span>Day of Birth:</span>
+                    <span id="dayOfBirth">-</span>
+                </div>
+            </div>
+
+            <div class="birthday-countdown">
+                <h3>🎉 Next Birthday In</h3>
+                <p id="nextBirthday">-</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Set max date to today
+        document.getElementById('dobInput').max = new Date().toISOString().split('T')[0];
+        document.getElementById('targetDate').max = new Date().toISOString().split('T')[0];
+
+        function calculateAge() {
+            const dobValue = document.getElementById('dobInput').value;
+            
+            if (!dobValue) {
+                alert('Date of Birth enter karo!');
+                return;
+            }
+
+            const dob = new Date(dobValue);
+            const targetDateValue = document.getElementById('targetDate').value;
+            const endDate = targetDateValue? new Date(targetDateValue) : new Date();
+
+            if (dob > endDate) {
+                alert('Date of Birth future me nahi ho sakti!');
+                return;
+            }
+
+            // Calculate years, months, days
+            let years = endDate.getFullYear() - dob.getFullYear();
+            let months = endDate.getMonth() - dob.getMonth();
+            let days = endDate.getDate() - dob.getDate();
+
+            if (days < 0) {
+                months--;
+                const lastMonth = new Date(endDate.getFullYear(), endDate.getMonth(), 0);
+                days += lastMonth.getDate();
+            }
+
+            if (months < 0) {
+                years--;
+                months += 12;
+            }
+
+            // Total calculations
+            const diffTime = Math.abs(endDate - dob);
+            const totalDays = Math.floor(diffTime / (1000 * 60 * 24));
+            const totalWeeks = Math.floor(totalDays / 7);
+            const totalMonths = years * 12 + months;
+            const totalHours = totalDays * 24;
+            const totalMinutes = totalHours * 60;
+            const totalSeconds = totalMinutes * 60;
+
+            // Day of birth
+            const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            const dayOfBirth = daysOfWeek[dob.getDay()];
+
+            // Next birthday countdown
+            let nextBirthday = new Date(endDate.getFullYear(), dob.getMonth(), dob.getDate());
+            if (nextBirthday < endDate) {
+                nextBirthday.setFullYear(endDate.getFullYear() + 1);
+            }
+            const daysUntilBirthday = Math.ceil((nextBirthday - endDate) / (1000 * 60 * 60 * 24));
+
+            // Display results
+            document.getElementById('ageYears').textContent = years;
+            document.getElementById('totalMonths').textContent = totalMonths.toLocaleString();
+            document.getElementById('totalWeeks').textContent = totalWeeks.toLocaleString();
+            document.getElementById('totalDays').textContent = totalDays.toLocaleString();
+            document.getElementById('exactAge').textContent = `${years} Years, ${months} Months, ${days} Days`;
+            document.getElementById('totalHours').textContent = totalHours.toLocaleString();
+            document.getElementById('totalMinutes').textContent = totalMinutes.toLocaleString();
+            document.getElementById('totalSeconds').textContent = totalSeconds.toLocaleString();
+            document.getElementById('dayOfBirth').textContent = dayOfBirth;
+            document.getElementById('nextBirthday').textContent = daysUntilBirthday === 0? 'Today! 🎉' : `${daysUntilBirthday} Days`;
+
+            document.getElementById('results').style.display = 'block';
+        }
+
+        // Auto-calculate on Enter
+        document.getElementById('dobInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') calculateAge();
+        });
+    </script>
+</body>
+</html>

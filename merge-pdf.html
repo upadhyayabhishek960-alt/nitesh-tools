@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Merge PDF - Nitesh Tools</title>
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+    .container { 
+            max-width: 700px; margin: 0 auto; background: white; 
+            border-radius: 15px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+    .header { text-align: center; margin-bottom: 20px; }
+    .header h1 { color: #667eea; font-size: 28px; }
+    .back-btn { 
+            display: inline-block; margin-bottom: 20px; color: #667eea; 
+            text-decoration: none; font-weight: 600;
+        }
+    .upload-box { 
+            border: 3px dashed #667eea; border-radius: 10px; 
+            padding: 40px; text-align: center; cursor: pointer; margin-bottom: 20px;
+        }
+    .upload-box:hover { background: #f8f9ff; }
+    .upload-box input { display: none; }
+    .file-list { margin: 20px 0; }
+    .file-item { 
+            background: #f8f9ff; padding: 12px; border-radius: 8px; 
+            margin: 10px 0; display: flex; justify-content: space-between; align-items: center;
+        }
+    .file-item button { 
+            background: red; color: white; border: none; padding: 5px 10px; 
+            border-radius: 5px; cursor: pointer; width: auto; margin: 0;
+        }
+        button { 
+            width: 100%; padding: 15px; background: #667eea; color: white; 
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #5a6fd8; }
+   .info { padding: 15px; background: #f8f9ff; border-radius: 8px; margin: 15px 0; text-align: center; }
+   .download-btn { background: #28a745!important; display: none; }
+   .loading { display: none; text-align: center; color: #667eea; font-weight: 600; margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-btn">← Back to Home</a>
+        <div class="header">
+            <h1>📑 Merge PDF</h1>
+            <p>Multiple PDF files ko jod kar 1 PDF banao</p>
+        </div>
+
+        <div class="upload-box" onclick="document.getElementById('pdfInput').click()">
+            <p style="font-size: 18px; color: #667eea;">📁 PDFs Select Karo</p>
+            <p style="color: #999; margin-top: 10px;">Multiple PDF select kar sakte ho</p>
+            <input type="file" id="pdfInput" accept=".pdf" multiple>
+        </div>
+
+        <div class="info" id="fileInfo">0 PDFs selected</div>
+        <div class="file-list" id="fileList"></div>
+        
+        <button onclick="mergePDFs()" id="mergeBtn" style="display: none;">Merge PDFs</button>
+        <div class="loading" id="loading">PDFs merge ho rahi hain... ⏳</div>
+        <button class="download-btn" id="downloadBtn" onclick="downloadMerged()">⬇️ Download Merged PDF</button>
+    </div>
+
+    <script>
+        let selectedPDFs = [];
+        let mergedPdfBytes = null;
+
+        document.getElementById('pdfInput').addEventListener('change', function(e) {
+            const files = Array.from(e.target.files);
+            files.forEach(file => {
+                selectedPDFs.push(file);
+            });
+            updateFileList();
+        });
+
+        function updateFileList() {
+            document.getElementById('fileInfo').textContent = `${selectedPDFs.length} PDFs selected`;
+            const listDiv = document.getElementById('fileList');
+            listDiv.innerHTML = '';
+            selectedPDFs.forEach((file, index) => {
+                const div = document.createElement('div');
+                div.className = 'file-item';
+                div.innerHTML = `
+                    <span>${index + 1}. ${file.name}</span>
+                    <button onclick="removePDF(${index})">Remove</button>
+                `;
+                listDiv.appendChild(div);
+            });
+            document.getElementById('mergeBtn').style.display = selectedPDFs.length >= 2? 'block' : 'none';
+        }
+
+        function removePDF(index) {
+            selectedPDFs.splice(index, 1);
+            updateFileList();
+        }
+
+        async function mergePDFs() {
+            if (selectedPDFs.length < 2) {
+                alert('Kam se kam 2 PDFs select karo!');
+                return;
+            }
+
+            document.getElementById('loading').style.display = 'block';
+            const mergedPdf = await PDFLib.PDFDocument.create();
+
+            for (const file of selectedPDFs) {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await PDFLib.PDFDocument.load(arrayBuffer);
+                const pages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
+                pages.forEach(page => mergedPdf.addPage(page));
+            }
+
+            mergedPdfBytes = await mergedPdf.save();
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('downloadBtn').style.display = 'block';
+            alert('PDFs merge ho gayi! 🎉');
+        }
+
+        function downloadMerged() {
+            const blob = new Blob([mergedPdfBytes], { type: 'application/pdf' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'nitesh-tools-merged.pdf';
+            link.click();
+        }
+    </script>
+</body>
+</html>

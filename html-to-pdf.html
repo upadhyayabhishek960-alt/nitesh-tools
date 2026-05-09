@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HTML to PDF - Nitesh Tools</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+.container { 
+            max-width: 800px; margin: 0 auto; background: white; 
+            border-radius: 15px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+.header { text-align: center; margin-bottom: 20px; }
+.header h1 { color: #667eea; font-size: 28px; }
+.back-btn { 
+            display: inline-block; margin-bottom: 20px; color: #667eea; 
+            text-decoration: none; font-weight: 600;
+        }
+.tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+.tab { 
+            flex: 1; padding: 12px; background: #f8f9ff; border: 2px solid #ddd; 
+            border-radius: 8px; cursor: pointer; text-align: center; font-weight: 600;
+        }
+.tab.active { background: #667eea; color: white; border-color: #667eea; }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+.input-group { margin: 15px 0; }
+.input-group label { display: block; margin-bottom: 8px; font-weight: 600; }
+.input-group input,.input-group textarea { 
+            width: 100%; padding: 12px; border: 2px solid #ddd; 
+            border-radius: 8px; font-size: 14px; font-family: monospace;
+        }
+.input-group textarea { min-height: 300px; resize: vertical; }
+.upload-box { 
+            border: 3px dashed #667eea; border-radius: 10px; 
+            padding: 40px; text-align: center; cursor: pointer; margin-bottom: 20px;
+        }
+.upload-box:hover { background: #f8f9ff; }
+.upload-box input { display: none; }
+.options { 
+            display: grid; grid-template-columns: 1fr 1fr; gap: 15px; 
+            margin: 20px 0; padding: 15px; background: #f8f9ff; border-radius: 8px;
+        }
+.option-group label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 14px; }
+.option-group select,.option-group input { 
+            width: 100%; padding: 8px; border: 2px solid #ddd; 
+            border-radius: 6px; font-size: 14px;
+        }
+        button { 
+            width: 100%; padding: 15px; background: #667eea; color: white; 
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #5a6fd8; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+.download-btn { background: #28a745!important; display: none; }
+.loading { display: none; text-align: center; color: #667eea; font-weight: 600; margin: 20px 0; }
+.info { padding: 15px; background: #f8f9ff; border-radius: 8px; margin: 15px 0; text-align: center; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-btn">← Back to Home</a>
+        <div class="header">
+            <h1>🌐➡️📄 HTML to PDF</h1>
+            <p>Website URL ya HTML code ko PDF banao</p>
+        </div>
+
+        <div class="tabs">
+            <div class="tab active" onclick="switchTab('url')">🔗 URL se</div>
+            <div class="tab" onclick="switchTab('code')">📝 HTML Code</div>
+            <div class="tab" onclick="switchTab('file')">📁 File Upload</div>
+        </div>
+
+        <!-- URL Tab -->
+        <div class="tab-content active" id="urlTab">
+            <div class="input-group">
+                <label>Website URL:</label>
+                <input type="url" id="websiteUrl" placeholder="https://example.com">
+            </div>
+            <button onclick="convertFromURL()">🔄 Convert URL to PDF</button>
+        </div>
+
+        <!-- HTML Code Tab -->
+        <div class="tab-content" id="codeTab">
+            <div class="input-group">
+                <label>HTML Code Paste Karo:</label>
+                <textarea id="htmlCode" placeholder="<!DOCTYPE html>
+<html>
+<head>
+    <title>My Page</title>
+</head>
+<body>
+    <h1>Hello World</h1>
+    <p>Ye mera content hai</p>
+</body>
+</html>"></textarea>
+            </div>
+            <button onclick="convertFromCode()">🔄 Convert Code to PDF</button>
+        </div>
+
+        <!-- File Upload Tab -->
+        <div class="tab-content" id="fileTab">
+            <div class="upload-box" onclick="document.getElementById('htmlFile').click()">
+                <p style="font-size: 18px; color: #667eea;">📁 HTML File Upload Karo</p>
+                <p style="color: #999; margin-top: 10px;">.html,.htm supported</p>
+                <input type="file" id="htmlFile" accept=".html,.htm">
+            </div>
+            <div class="info" id="fileInfo" style="display: none;"></div>
+            <button onclick="convertFromFile()" id="fileConvertBtn" style="display: none;">🔄 Convert File to PDF</button>
+        </div>
+
+        <div class="options">
+            <div class="option-group">
+                <label>Page Size:</label>
+                <select id="pageSize">
+                    <option value="a4">A4</option>
+                    <option value="letter">Letter</option>
+                    <option value="legal">Legal</option>
+                </select>
+            </div>
+            <div class="option-group">
+                <label>Orientation:</label>
+                <select id="orientation">
+                    <option value="portrait">Portrait</option>
+                    <option value="landscape">Landscape</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="loading" id="loading">PDF ban raha hai... ⏳</div>
+        <button class="download-btn" id="downloadBtn" onclick="downloadPDF()">⬇️ Download PDF</button>
+    </div>
+
+    <script>
+        let htmlContent = '';
+        let pdfBlob = null;
+        let fileName = 'document';
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(tab + 'Tab').classList.add('active');
+        }
+
+        document.getElementById('htmlFile').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                fileName = file.name.replace(/\.(html|htm)$/i, '');
+                htmlContent = await file.text();
+                document.getElementById('fileInfo').textContent = `File: ${file.name} | Size: ${(file.size/1024).toFixed(2)} KB`;
+                document.getElementById('fileInfo').style.display = 'block';
+                document.getElementById('fileConvertBtn').style.display = 'block';
+            }
+        });
+
+        async function convertFromURL() {
+            const url = document.getElementById('websiteUrl').value.trim();
+            if (!url) {
+                alert('URL enter karo!');
+                return;
+            }
+
+            document.getElementById('loading').style.display = 'block';
+            
+            try {
+                // Create iframe to load URL
+                const iframe = document.createElement('iframe');
+                iframe.style.display = 'none';
+                iframe.src = url;
+                document.body.appendChild(iframe);
+                
+                iframe.onload = async function() {
+                    try {
+                        const doc = iframe.contentDocument || iframe.contentWindow.document;
+                        await generatePDF(doc.documentElement);
+                        document.body.removeChild(iframe);
+                    } catch (error) {
+                        alert('Error: CORS policy ki wajah se direct URL convert nahi ho paya. HTML code paste karo ya file upload karo.');
+                        document.getElementById('loading').style.display = 'none';
+                        document.body.removeChild(iframe);
+                    }
+                };
+                
+            } catch (error) {
+                alert('Error: URL load nahi ho paya.');
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+
+        async function convertFromCode() {
+            const code = document.getElementById('htmlCode').value.trim();
+            if (!code) {
+                alert('HTML code paste karo!');
+                return;
+            }
+
+            document.getElementById('loading').style.display = 'block';
+            
+            const iframe = document.createElement('iframe');
+            iframe.style.display = 'none';
+            document.body.appendChild(iframe);
+            iframe.contentDocument.write(code);
+            iframe.contentDocument.close();
+            
+            await generatePDF(iframe.contentDocument.documentElement);
+            document.body.removeChild(iframe);
+        }
+
+        async function convertFromFile() {
+            if (!htmlContent) {
+                alert('Pehle HTML file upload karo!');
+                return;
+            }
+
+            document.getElementById('loading').style.display = 'block';
+            
+            const iframe = document.createElement('iframe');
+            iframe.style.display = 'none';
+            document.body.appendChild(iframe);
+            iframe.contentDocument.write(htmlContent);
+            iframe.contentDocument.close();
+            
+            await generatePDF(iframe.contentDocument.documentElement);
+            document.body.removeChild(iframe);
+        }
+
+        async function generatePDF(element) {
+            const pageSize = document.getElementById('pageSize').value;
+            const orientation = document.getElementById('orientation').value;
+            
+            const opt = {
+                margin: 10,
+                filename: `${fileName}-nitesh-tools.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true },
+                jsPDF: { unit: 'mm', format: pageSize, orientation: orientation }
+            };
+            
+            try {
+                const worker = html2pdf().set(opt).from(element).toPdf();
+                pdfBlob = await worker.outputPdf('blob');
+                
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('downloadBtn').style.display = 'block';
+                alert('PDF ban gaya! 🎉');
+                
+            } catch (error) {
+                console.error(error);
+                alert('Error: PDF convert nahi ho paya.');
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+
+        function downloadPDF() {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(pdfBlob);
+            link.download = `${fileName}-nitesh-tools.pdf`;
+            link.click();
+        }
+    </script>
+</body>
+</html>

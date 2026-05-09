@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMI Calculator - Nitesh Tools</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+.container { 
+            max-width: 900px; margin: 0 auto; background: white; 
+            border-radius: 15px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+.header { text-align: center; margin-bottom: 20px; }
+.header h1 { color: #667eea; font-size: 28px; }
+.back-btn { 
+            display: inline-block; margin-bottom: 20px; color: #667eea; 
+            text-decoration: none; font-weight: 600;
+        }
+.input-grid { 
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); 
+            gap: 20px; margin-bottom: 20px;
+        }
+.input-group label { display: block; margin-bottom: 8px; font-weight: 600; color: #333; }
+.input-group input { 
+            width: 100%; padding: 12px; border: 2px solid #ddd; 
+            border-radius: 8px; font-size: 16px;
+        }
+        button { 
+            width: 100%; padding: 15px; background: #667eea; color: white; 
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #5a6fd8; }
+.results { display: none; margin-top: 30px; }
+.result-main { 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+            color: white; padding: 30px; border-radius: 12px; text-align: center;
+            margin-bottom: 20px;
+        }
+.result-main h2 { font-size: 48px; margin: 10px 0; }
+.result-main p { font-size: 18px; opacity: 0.9; }
+.stats-grid { 
+            display: grid; grid-template-columns: repeat(3, 1fr); 
+            gap: 15px; margin: 20px 0;
+        }
+.stat-card { 
+            background: #f8f9ff; padding: 20px; border-radius: 10px; 
+            text-align: center; border: 2px solid #667eea;
+        }
+.stat-card h3 { color: #667eea; font-size: 24px; margin-bottom: 5px; }
+.stat-card p { color: #666; font-size: 14px; }
+.chart-container { 
+            background: #f8f9ff; padding: 20px; border-radius: 10px; 
+            margin: 20px 0;
+        }
+.amortization { 
+            margin-top: 20px; max-height: 400px; overflow-y: auto;
+            background: #f8f9ff; border-radius: 10px; padding: 15px;
+        }
+.amortization table { width: 100%; border-collapse: collapse; }
+.amortization th,.amortization td { 
+            padding: 10px; text-align: left; border-bottom: 1px solid #ddd;
+        }
+.amortization th { background: #667eea; color: white; position: sticky; top: 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-btn">← Back to Home</a>
+        <div class="header">
+            <h1>💰 EMI Calculator</h1>
+            <p>Loan EMI, Interest aur Total Payment calculate karo</p>
+        </div>
+
+        <div class="input-grid">
+            <div class="input-group">
+                <label>Loan Amount (₹):</label>
+                <input type="number" id="loanAmount" placeholder="1000000" value="1000000">
+            </div>
+            <div class="input-group">
+                <label>Interest Rate (% per annum):</label>
+                <input type="number" id="interestRate" placeholder="8.5" value="8.5" step="0.1">
+            </div>
+            <div class="input-group">
+                <label>Loan Tenure (Years):</label>
+                <input type="number" id="loanTenure" placeholder="20" value="20">
+            </div>
+        </div>
+
+        <button onclick="calculateEMI()">📊 Calculate EMI</button>
+
+        <div class="results" id="results">
+            <div class="result-main">
+                <p>Monthly EMI</p>
+                <h2 id="monthlyEMI">₹0</h2>
+                <p>Per Month</p>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3 id="totalInterest">₹0</h3>
+                    <p>Total Interest</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="totalPayment">₹0</h3>
+                    <p>Total Payment</p>
+                </div>
+                <div class="stat-card">
+                    <h3 id="interestPercent">0%</h3>
+                    <p>Interest %</p>
+                </div>
+            </div>
+
+            <div class="chart-container">
+                <canvas id="emiChart"></canvas>
+            </div>
+
+            <div class="amortization">
+                <h3 style="color: #667eea; margin-bottom: 15px;">📅 Amortization Schedule</h3>
+                <table id="amortizationTable">
+                    <thead>
+                        <tr>
+                            <th>Month</th>
+                            <th>EMI</th>
+                            <th>Principal</th>
+                            <th>Interest</th>
+                            <th>Balance</th>
+                        </tr>
+                    </thead>
+                    <tbody id="amortizationBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let emiChart = null;
+
+        function calculateEMI() {
+            const P = parseFloat(document.getElementById('loanAmount').value);
+            const annualRate = parseFloat(document.getElementById('interestRate').value);
+            const years = parseFloat(document.getElementById('loanTenure').value);
+
+            if (!P || !annualRate || !years) {
+                alert('Saare fields fill karo!');
+                return;
+            }
+
+            const r = annualRate / 12 / 100;
+            const n = years * 12;
+            
+            // EMI Formula: P * r * (1+r)^n / ((1+r)^n - 1)
+            const emi = P * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1);
+            const totalPayment = emi * n;
+            const totalInterest = totalPayment - P;
+            const interestPercent = (totalInterest / P * 100).toFixed(1);
+
+            // Display results
+            document.getElementById('monthlyEMI').textContent = '₹' + emi.toLocaleString('en-IN', {maximumFractionDigits: 0});
+            document.getElementById('totalInterest').textContent = '₹' + totalInterest.toLocaleString('en-IN', {maximumFractionDigits: 0});
+            document.getElementById('totalPayment').textContent = '₹' + totalPayment.toLocaleString('en-IN', {maximumFractionDigits: 0});
+            document.getElementById('interestPercent').textContent = interestPercent + '%';
+
+            // Generate amortization schedule
+            let balance = P;
+            let tbody = '';
+            for (let month = 1; month <= Math.min(n, 60); month++) {
+                const interest = balance * r;
+                const principal = emi - interest;
+                balance -= principal;
+                
+                tbody += `<tr>
+                    <td>${month}</td>
+                    <td>₹${emi.toFixed(0)}</td>
+                    <td>₹${principal.toFixed(0)}</td>
+                    <td>₹${interest.toFixed(0)}</td>
+                    <td>₹${Math.max(0, balance).toFixed(0)}</td>
+                </tr>`;
+            }
+            if (n > 60) {
+                tbody += `<tr><td colspan="5" style="text-align:center;color:#999;">... ${n-60} more months</td></tr>`;
+            }
+            document.getElementById('amortizationBody').innerHTML = tbody;
+
+            // Chart
+            if (emiChart) emiChart.destroy();
+            const ctx = document.getElementById('emiChart').getContext('2d');
+            emiChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Principal Amount', 'Total Interest'],
+                    datasets: [{
+                        data: [P, totalInterest],
+                        backgroundColor: ['#667eea', '#f56565'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'bottom' },
+                        title: { display: true, text: 'Principal vs Interest Breakdown' }
+                    }
+                }
+            });
+
+            document.getElementById('results').style.display = 'block';
+        }
+
+        // Auto-calculate on Enter
+        document.querySelectorAll('input').forEach(el => {
+            el.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') calculateEMI();
+            });
+        });
+    </script>
+</body>
+</html>

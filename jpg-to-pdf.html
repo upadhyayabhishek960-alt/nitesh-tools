@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JPG to PDF - Nitesh Tools</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+     .container { 
+            max-width: 700px; margin: 0 auto; background: white; 
+            border-radius: 15px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+     .header { text-align: center; margin-bottom: 20px; }
+     .header h1 { color: #667eea; font-size: 28px; }
+     .back-btn { 
+            display: inline-block; margin-bottom: 20px; color: #667eea; 
+            text-decoration: none; font-weight: 600;
+        }
+     .upload-box { 
+            border: 3px dashed #667eea; border-radius: 10px; 
+            padding: 40px; text-align: center; cursor: pointer; margin-bottom: 20px;
+        }
+     .upload-box:hover { background: #f8f9ff; }
+     .upload-box input { display: none; }
+     .controls { display: none; margin-top: 20px; }
+        button { 
+            width: 100%; padding: 15px; background: #667eea; color: white; 
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #5a6fd8; }
+    .info { padding: 15px; background: #f8f9ff; border-radius: 8px; margin: 15px 0; text-align: center; }
+    .download-btn { background: #28a745!important; display: none; }
+      #preview { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 15px; margin-top: 20px; }
+    .img-preview { position: relative; border: 2px solid #ddd; border-radius: 8px; overflow: hidden; }
+    .img-preview img { width: 100%; display: block; }
+    .img-preview.remove { 
+            position: absolute; top: 5px; right: 5px; background: red; color: white; 
+            border: none; border-radius: 50%; width: 25px; height: 25px; cursor: pointer;
+            font-weight: bold; padding: 0; font-size: 16px;
+        }
+    .page-size { margin: 15px 0; }
+    .page-size label { display: block; margin-bottom: 10px; font-weight: 600; }
+    .page-size select { 
+            width: 100%; padding: 12px; border: 2px solid #ddd; 
+            border-radius: 8px; font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-btn">← Back to Home</a>
+        <div class="header">
+            <h1>🖼️➡️📄 JPG to PDF</h1>
+            <p>Multiple images ko ek PDF me jodo</p>
+        </div>
+
+        <div class="upload-box" onclick="document.getElementById('imageInput').click()">
+            <p style="font-size: 18px; color: #667eea;">📁 Images Select Karo</p>
+            <p style="color: #999; margin-top: 10px;">Multiple JPG, PNG select kar sakte ho</p>
+            <input type="file" id="imageInput" accept="image/*" multiple>
+        </div>
+
+        <div class="controls" id="controls">
+            <div class="info" id="imgInfo">0 images selected</div>
+            
+            <div class="page-size">
+                <label>Page Size:</label>
+                <select id="pageSize">
+                    <option value="a4">A4 - Normal</option>
+                    <option value="letter">Letter - US Size</option>
+                    <option value="fit">Fit to Image - Image jitna page</option>
+                </select>
+            </div>
+
+            <div id="preview"></div>
+            
+            <button onclick="createPDF()">Create PDF</button>
+            <button class="download-btn" id="downloadBtn" onclick="downloadPDF()">⬇️ Download PDF</button>
+        </div>
+    </div>
+
+    <script>
+        const { jsPDF } = window.jspdf;
+        let selectedImages = [];
+        let pdfBlob = null;
+
+        document.getElementById('imageInput').addEventListener('change', function(e) {
+            const files = Array.from(e.target.files);
+            files.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    selectedImages.push({ src: event.target.result, name: file.name });
+                    updatePreview();
+                }
+                reader.readAsDataURL(file);
+            });
+            document.getElementById('controls').style.display = 'block';
+        });
+
+        function updatePreview() {
+            document.getElementById('imgInfo').textContent = `${selectedImages.length} images selected`;
+            const previewDiv = document.getElementById('preview');
+            previewDiv.innerHTML = '';
+            selectedImages.forEach((img, index) => {
+                const div = document.createElement('div');
+                div.className = 'img-preview';
+                div.innerHTML = `
+                    <img src="${img.src}">
+                    <button class="remove" onclick="removeImage(${index})">×</button>
+                `;
+                previewDiv.appendChild(div);
+            });
+        }
+
+        function removeImage(index) {
+            selectedImages.splice(index, 1);
+            updatePreview();
+        }
+
+        async function createPDF() {
+            if (selectedImages.length === 0) {
+                alert('Pehle images select karo!');
+                return;
+            }
+
+            const pageSize = document.getElementById('pageSize').value;
+            let pdf;
+            
+            for (let i = 0; i < selectedImages.length; i++) {
+                const img = new Image();
+                img.src = selectedImages[i].src;
+                await new Promise(resolve => img.onload = resolve);
+
+                if (i === 0) {
+                    if (pageSize === 'fit') {
+                        pdf = new jsPDF({ unit: 'px', format: [img.width, img.height] });
+                    } else {
+                        pdf = new jsPDF({ unit: 'mm', format: pageSize });
+                    }
+                } else {
+                    pdf.addPage();
+                }
+
+                const pageWidth = pdf.internal.pageSize.getWidth();
+                const pageHeight = pdf.internal.pageSize.getHeight();
+                
+                let imgWidth = img.width;
+                let imgHeight = img.height;
+                const ratio = Math.min(pageWidth / imgWidth, pageHeight / imgHeight);
+                imgWidth = imgWidth * ratio;
+                imgHeight = imgHeight * ratio;
+                
+                const x = (pageWidth - imgWidth) / 2;
+                const y = (pageHeight - imgHeight) / 2;
+                
+                pdf.addImage(img, 'JPEG', x, y, imgWidth, imgHeight);
+            }
+
+            pdfBlob = pdf.output('blob');
+            document.getElementById('downloadBtn').style.display = 'block';
+            alert('PDF ban gaya! 🎉');
+        }
+
+        function downloadPDF() {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(pdfBlob);
+            link.download = 'nitesh-tools-images.pdf';
+            link.click();
+        }
+    </script>
+</body>
+</html>

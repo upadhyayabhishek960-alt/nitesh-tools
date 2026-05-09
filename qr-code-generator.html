@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Code Generator - Nitesh Tools</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+.container { 
+            max-width: 700px; margin: 0 auto; background: white; 
+            border-radius: 15px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+.header { text-align: center; margin-bottom: 20px; }
+.header h1 { color: #667eea; font-size: 28px; }
+.back-btn { 
+            display: inline-block; margin-bottom: 20px; color: #667eea; 
+            text-decoration: none; font-weight: 600;
+        }
+.tabs { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+.tab { 
+            flex: 1; min-width: 100px; padding: 12px; background: #f8f9ff; 
+            border: 2px solid #ddd; border-radius: 8px; cursor: pointer; 
+            text-align: center; font-weight: 600; font-size: 14px;
+        }
+.tab.active { background: #667eea; color: white; border-color: #667eea; }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+.input-group { margin: 15px 0; }
+.input-group label { display: block; margin-bottom: 8px; font-weight: 600; }
+.input-group input,.input-group textarea { 
+            width: 100%; padding: 12px; border: 2px solid #ddd; 
+            border-radius: 8px; font-size: 16px; font-family: inherit;
+        }
+.input-group textarea { min-height: 100px; resize: vertical; }
+.options { 
+            display: grid; grid-template-columns: 1fr 1fr; gap: 15px; 
+            margin: 20px 0; padding: 15px; background: #f8f9ff; border-radius: 8px;
+        }
+.option-group label { display: block; margin-bottom: 8px; font-weight: 600; font-size: 14px; }
+.option-group input[type="color"],.option-group input[type="number"] { 
+            width: 100%; height: 40px; border: 2px solid #ddd; 
+            border-radius: 6px; cursor: pointer;
+        }
+.qr-preview { 
+            text-align: center; padding: 30px; background: #f8f9ff; 
+            border-radius: 10px; margin: 20px 0; min-height: 300px;
+            display: flex; align-items: center; justify-content: center;
+        }
+.qr-preview img { max-width: 100%; height: auto; }
+        button { 
+            width: 100%; padding: 15px; background: #667eea; color: white; 
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #5a6fd8; }
+.download-btn { background: #28a745!important; display: none; }
+.info { padding: 15px; background: #f8f9ff; border-radius: 8px; margin: 15px 0; text-align: center; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-btn">← Back to Home</a>
+        <div class="header">
+            <h1>📱 QR Code Generator</h1>
+            <p>Text, URL, WiFi, Contact - sab ka QR banao</p>
+        </div>
+
+        <div class="tabs">
+            <div class="tab active" onclick="switchTab('text')">📝 Text</div>
+            <div class="tab" onclick="switchTab('url')">🔗 URL</div>
+            <div class="tab" onclick="switchTab('wifi')">📶 WiFi</div>
+            <div class="tab" onclick="switchTab('contact')">👤 Contact</div>
+        </div>
+
+        <!-- Text Tab -->
+        <div class="tab-content active" id="textTab">
+            <div class="input-group">
+                <label>Text ya Message:</label>
+                <textarea id="textInput" placeholder="Koi bhi text likho..."></textarea>
+            </div>
+        </div>
+
+        <!-- URL Tab -->
+        <div class="tab-content" id="urlTab">
+            <div class="input-group">
+                <label>Website URL:</label>
+                <input type="url" id="urlInput" placeholder="https://example.com">
+            </div>
+        </div>
+
+        <!-- WiFi Tab -->
+        <div class="tab-content" id="wifiTab">
+            <div class="input-group">
+                <label>WiFi Network Name (SSID):</label>
+                <input type="text" id="wifiName" placeholder="MyWiFi">
+            </div>
+            <div class="input-group">
+                <label>WiFi Password:</label>
+                <input type="text" id="wifiPassword" placeholder="password123">
+            </div>
+            <div class="input-group">
+                <label>Security Type:</label>
+                <select id="wifiSecurity">
+                    <option value="WPA">WPA/WPA2</option>
+                    <option value="WEP">WEP</option>
+                    <option value="nopass">No Password</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Contact Tab -->
+        <div class="tab-content" id="contactTab">
+            <div class="input-group">
+                <label>Name:</label>
+                <input type="text" id="contactName" placeholder="John Doe">
+            </div>
+            <div class="input-group">
+                <label>Phone:</label>
+                <input type="tel" id="contactPhone" placeholder="+91 9876543210">
+            </div>
+            <div class="input-group">
+                <label>Email:</label>
+                <input type="email" id="contactEmail" placeholder="john@example.com">
+            </div>
+            <div class="input-group">
+                <label>Company:</label>
+                <input type="text" id="contactCompany" placeholder="Company Name">
+            </div>
+        </div>
+
+        <div class="options">
+            <div class="option-group">
+                <label>QR Color:</label>
+                <input type="color" id="qrColor" value="#000000">
+            </div>
+            <div class="option-group">
+                <label>Background:</label>
+                <input type="color" id="bgColor" value="#ffffff">
+            </div>
+            <div class="option-group">
+                <label>Size:</label>
+                <input type="number" id="qrSize" value="300" min="200" max="1000" step="50">
+            </div>
+            <div class="option-group">
+                <label>Error Correction:</label>
+                <select id="errorLevel">
+                    <option value="L">Low (7%)</option>
+                    <option value="M" selected>Medium (15%)</option>
+                    <option value="Q">Quartile (25%)</option>
+                    <option value="H">High (30%)</option>
+                </select>
+            </div>
+        </div>
+
+        <button onclick="generateQR()">🎨 Generate QR Code</button>
+        
+        <div class="qr-preview" id="qrPreview">
+            <p style="color: #999;">QR Code yahan dikhega</p>
+        </div>
+        
+        <button class="download-btn" id="downloadBtn" onclick="downloadQR()">⬇️ Download PNG</button>
+    </div>
+
+    <script>
+        let qrCode = null;
+        let currentTab = 'text';
+
+        function switchTab(tab) {
+            currentTab = tab;
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(tab + 'Tab').classList.add('active');
+        }
+
+        function getQRData() {
+            switch(currentTab) {
+                case 'text':
+                    return document.getElementById('textInput').value.trim();
+                case 'url':
+                    return document.getElementById('urlInput').value.trim();
+                case 'wifi':
+                    const ssid = document.getElementById('wifiName').value.trim();
+                    const password = document.getElementById('wifiPassword').value.trim();
+                    const security = document.getElementById('wifiSecurity').value;
+                    if (!ssid) return '';
+                    return `WIFI:T:${security};S:${ssid};P:${password};;`;
+                case 'contact':
+                    const name = document.getElementById('contactName').value.trim();
+                    const phone = document.getElementById('contactPhone').value.trim();
+                    const email = document.getElementById('contactEmail').value.trim();
+                    const company = document.getElementById('contactCompany').value.trim();
+                    if (!name &&!phone) return '';
+                    return `BEGIN:VCARD\nVERSION:3.0\nFN:${name}\nTEL:${phone}\nEMAIL:${email}\nORG:${company}\nEND:VCARD`;
+                default:
+                    return '';
+            }
+        }
+
+        function generateQR() {
+            const data = getQRData();
+            
+            if (!data) {
+                alert('Kuch data enter karo!');
+                return;
+            }
+
+            const qrColor = document.getElementById('qrColor').value;
+            const bgColor = document.getElementById('bgColor').value;
+            const size = parseInt(document.getElementById('qrSize').value);
+            const errorLevel = document.getElementById('errorLevel').value;
+
+            // Clear previous QR
+            document.getElementById('qrPreview').innerHTML = '';
+
+            // Generate new QR
+            qrCode = new QRCode(document.getElementById('qrPreview'), {
+                text: data,
+                width: size,
+                height: size,
+                colorDark: qrColor,
+                colorLight: bgColor,
+                correctLevel: QRCode.CorrectLevel[errorLevel]
+            });
+
+            document.getElementById('downloadBtn').style.display = 'block';
+        }
+
+        function downloadQR() {
+            const canvas = document.querySelector('#qrPreview canvas');
+            if (!canvas) {
+                alert('Pehle QR generate karo!');
+                return;
+            }
+
+            canvas.toBlob(function(blob) {
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = `qr-code-nitesh-tools.png`;
+                link.click();
+            });
+        }
+
+        // Auto-generate on input change
+        document.querySelectorAll('input, textarea, select').forEach(el => {
+            el.addEventListener('input', function() {
+                if (document.querySelector('#qrPreview canvas')) {
+                    setTimeout(generateQR, 500);
+                }
+            });
+        });
+    </script>
+</body>
+</html>

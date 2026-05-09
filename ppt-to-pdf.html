@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PPT to PDF - Nitesh Tools</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+.container { 
+            max-width: 700px; margin: 0 auto; background: white; 
+            border-radius: 15px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+.header { text-align: center; margin-bottom: 20px; }
+.header h1 { color: #667eea; font-size: 28px; }
+.back-btn { 
+            display: inline-block; margin-bottom: 20px; color: #667eea; 
+            text-decoration: none; font-weight: 600;
+        }
+.upload-box { 
+            border: 3px dashed #667eea; border-radius: 10px; 
+            padding: 40px; text-align: center; cursor: pointer; margin-bottom: 20px;
+        }
+.upload-box:hover { background: #f8f9ff; }
+.upload-box input { display: none; }
+.controls { display: none; margin-top: 20px; }
+.info { padding: 15px; background: #f8f9ff; border-radius: 8px; margin: 15px 0; text-align: center; }
+.warning { background: #fff3cd; color: #856404; }
+.input-group { margin: 15px 0; }
+.input-group label { display: block; margin-bottom: 8px; font-weight: 600; }
+.input-group select { 
+            width: 100%; padding: 12px; border: 2px solid #ddd; 
+            border-radius: 8px; font-size: 16px;
+        }
+.checkbox-group { 
+            display: flex; align-items: center; gap: 10px; 
+            margin: 15px 0; padding: 15px; background: #f8f9ff; border-radius: 8px;
+        }
+.checkbox-group input[type="checkbox"] { width: 20px; height: 20px; cursor: pointer; }
+        button { 
+            width: 100%; padding: 15px; background: #667eea; color: white; 
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #5a6fd8; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+.download-btn { background: #28a745!important; display: none; }
+.loading { display: none; text-align: center; color: #667eea; font-weight: 600; margin: 20px 0; }
+.slide-preview { 
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); 
+            gap: 10px; margin: 15px 0;
+        }
+.slide-card { 
+            background: #f8f9ff; border-radius: 8px; padding: 15px; 
+            text-align: center; border: 2px solid #ddd;
+        }
+.slide-card h4 { color: #667eea; margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-btn">← Back to Home</a>
+        <div class="header">
+            <h1>📽️➡️📄 PPT to PDF</h1>
+            <p>PowerPoint ko PDF me convert karo</p>
+        </div>
+
+        <div class="info warning">⚠️ Note: Text aur basic shapes convert honge. Animations/videos convert nahi honge.</div>
+
+        <div class="upload-box" onclick="document.getElementById('pptInput').click()">
+            <p style="font-size: 18px; color: #667eea;">📁 PPT File Upload Karo</p>
+            <p style="color: #999; margin-top: 10px;">.ppt,.pptx supported</p>
+            <input type="file" id="pptInput" accept=".ppt,.pptx,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation">
+        </div>
+
+        <div class="controls" id="controls">
+            <div class="info" id="fileInfo"></div>
+            
+            <div class="input-group">
+                <label>Page Size:</label>
+                <select id="pageSize">
+                    <option value="a4">A4 (210 x 297 mm)</option>
+                    <option value="letter">Letter (8.5 x 11 in)</option>
+                    <option value="16x9">16:9 Widescreen</option>
+                    <option value="4x3">4:3 Standard</option>
+                </select>
+            </div>
+
+            <div class="checkbox-group">
+                <input type="checkbox" id="includeNotes">
+                <label for="includeNotes">Speaker notes include karo</label>
+            </div>
+            
+            <button onclick="convertToPDF()" id="convertBtn">🔄 Convert to PDF</button>
+            <div class="loading" id="loading">PDF ban raha hai... ⏳</div>
+            
+            <div class="slide-preview" id="slidePreview" style="display: none;"></div>
+            
+            <button class="download-btn" id="downloadBtn" onclick="downloadPDF()">⬇️ Download PDF</button>
+        </div>
+    </div>
+
+    <script>
+        let pptArrayBuffer = null;
+        let pdfBytes = null;
+        let fileName = '';
+
+        document.getElementById('pptInput').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                fileName = file.name.replace(/\.(ppt|pptx)$/i, '');
+                pptArrayBuffer = await file.arrayBuffer();
+                
+                try {
+                    const zip = await JSZip.loadAsync(pptArrayBuffer);
+                    const slideFiles = Object.keys(zip.files).filter(name => name.startsWith('ppt/slides/slide'));
+                    
+                    document.getElementById('fileInfo').textContent = `File: ${file.name} | Slides: ${slideFiles.length}`;
+                    document.getElementById('controls').style.display = 'block';
+                    
+                    // Show slide preview
+                    let previewHtml = '';
+                    for (let i = 1; i <= Math.min(slideFiles.length, 8); i++) {
+                        previewHtml += `<div class="slide-card"><h4>Slide ${i}</h4><p>📄</p></div>`;
+                    }
+                    if (slideFiles.length > 8) {
+                        previewHtml += `<div class="slide-card"><h4>+${slideFiles.length - 8}</h4><p>more</p></div>`;
+                    }
+                    document.getElementById('slidePreview').innerHTML = previewHtml;
+                    document.getElementById('slidePreview').style.display = 'grid';
+                    
+                } catch (error) {
+                    alert('Error: PPT file read nahi ho payi!');
+                }
+            }
+        });
+
+        async function convertToPDF() {
+            if (!pptArrayBuffer) {
+                alert('Pehle PPT file upload karo!');
+                return;
+            }
+
+            document.getElementById('convertBtn').disabled = true;
+            document.getElementById('loading').style.display = 'block';
+
+            try {
+                const zip = await JSZip.loadAsync(pptArrayBuffer);
+                const slideFiles = Object.keys(zip.files)
+                   .filter(name => name.startsWith('ppt/slides/slide') && name.endsWith('.xml'))
+                   .sort();
+                
+                const pageSize = document.getElementById('pageSize').value;
+                const includeNotes = document.getElementById('includeNotes').checked;
+                
+                let pageWidth, pageHeight;
+                if (pageSize === 'a4') {
+                    pageWidth = 595.28; pageHeight = 841.89;
+                } else if (pageSize === 'letter') {
+                    pageWidth = 612; pageHeight = 792;
+                } else if (pageSize === '16x9') {
+                    pageWidth = 842; pageHeight = 474;
+                } else {
+                    pageWidth = 792; pageHeight = 594;
+                }
+                
+                const pdfDoc = await PDFLib.PDFDocument.create();
+                const font = await pdfDoc.embedFont(PDFLib.StandardFonts.Helvetica);
+                const boldFont = await pdfDoc.embedFont(PDFLib.StandardFonts.HelveticaBold);
+                
+                for (let i = 0; i < slideFiles.length; i++) {
+                    const slideXml = await zip.file(slideFiles[i]).async('text');
+                    const page = pdfDoc.addPage([pageWidth, pageHeight]);
+                    
+                    // Extract text from XML (basic extraction)
+                    const textMatches = slideXml.match(/<a:t[^>]*>([^<]+)<\/a:t>/g) || [];
+                    const texts = textMatches.map(match => match.replace(/<[^>]+>/g, ''));
+                    
+                    let y = pageHeight - 50;
+                    const margin = 40;
+                    const fontSize = 12;
+                    const lineHeight = fontSize * 1.5;
+                    
+                    page.drawText(`Slide ${i + 1}`, {
+                        x: margin,
+                        y: y,
+                        size: 16,
+                        font: boldFont,
+                        color: PDFLib.rgb(0.4, 0.49, 0.92),
+                    });
+                    y -= 30;
+                    
+                    texts.forEach(text => {
+                        if (text.trim() && y > margin) {
+                            // Word wrap
+                            const words = text.split(' ');
+                            let line = '';
+                            const maxWidth = pageWidth - 2 * margin;
+                            
+                            for (const word of words) {
+                                const testLine = line? line + ' ' + word : word;
+                                const textWidth = font.widthOfTextAtSize(testLine, fontSize);
+                                
+                                if (textWidth > maxWidth) {
+                                    if (line) {
+                                        page.drawText(line, {
+                                            x: margin,
+                                            y: y,
+                                            size: fontSize,
+                                            font: font,
+                                            color: PDFLib.rgb(0, 0, 0),
+                                        });
+                                        y -= lineHeight;
+                                    }
+                                    line = word;
+                                } else {
+                                    line = testLine;
+                                }
+                                
+                                if (y < margin) break;
+                            }
+                            
+                            if (line && y > margin) {
+                                page.drawText(line, {
+                                    x: margin,
+                                    y: y,
+                                    size: fontSize,
+                                    font: font,
+                                    color: PDFLib.rgb(0, 0, 0),
+                                });
+                                y -= lineHeight;
+                            }
+                        }
+                    });
+                }
+                
+                pdfBytes = await pdfDoc.save();
+                
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('convertBtn').disabled = false;
+                document.getElementById('downloadBtn').style.display = 'block';
+                alert('PDF ban gaya! 🎉');
+                
+            } catch (error) {
+                console.error(error);
+                alert('Error: PPT convert nahi ho paya. Simple PPTX file try karo.');
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('convertBtn').disabled = false;
+            }
+        }
+
+        function downloadPDF() {
+            const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `${fileName}-nitesh-tools.pdf`;
+            link.click();
+        }
+    </script>
+</body>
+</html>

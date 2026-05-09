@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF to Excel - Nitesh Tools</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+.container { 
+            max-width: 700px; margin: 0 auto; background: white; 
+            border-radius: 15px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+.header { text-align: center; margin-bottom: 20px; }
+.header h1 { color: #667eea; font-size: 28px; }
+.back-btn { 
+            display: inline-block; margin-bottom: 20px; color: #667eea; 
+            text-decoration: none; font-weight: 600;
+        }
+.upload-box { 
+            border: 3px dashed #667eea; border-radius: 10px; 
+            padding: 40px; text-align: center; cursor: pointer; margin-bottom: 20px;
+        }
+.upload-box:hover { background: #f8f9ff; }
+.upload-box input { display: none; }
+.controls { display: none; margin-top: 20px; }
+.info { padding: 15px; background: #f8f9ff; border-radius: 8px; margin: 15px 0; text-align: center; }
+.warning { background: #fff3cd; color: #856404; }
+.input-group { margin: 15px 0; }
+.input-group label { display: block; margin-bottom: 8px; font-weight: 600; }
+.input-group input { 
+            width: 100%; padding: 12px; border: 2px solid #ddd; 
+            border-radius: 8px; font-size: 16px;
+        }
+.preview-box { 
+            max-height: 300px; overflow: auto; padding: 15px; 
+            background: #f8f9ff; border-radius: 8px; margin: 15px 0;
+        }
+.preview-box table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.preview-box th,.preview-box td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+.preview-box th { background: #667eea; color: white; }
+        button { 
+            width: 100%; padding: 15px; background: #667eea; color: white; 
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #5a6fd8; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+.download-btn { background: #28a745!important; display: none; }
+.loading { display: none; text-align: center; color: #667eea; font-weight: 600; margin: 20px 0; }
+.progress { 
+            width: 100%; height: 8px; background: #f0f0; 
+            border-radius: 10px; overflow: hidden; margin: 10px 0; display: none;
+        }
+.progress-bar { 
+            height: 100%; background: #667eea; width: 0%; 
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-btn">← Back to Home</a>
+        <div class="header">
+            <h1>📄➡️📊 PDF to Excel</h1>
+            <p>PDF se text/table extract karke Excel banao</p>
+        </div>
+
+        <div class="info warning">⚠️ Note: Sirf text-based PDF me kaam karega. Scanned PDF ya image-based PDF me data extract nahi hoga.</div>
+
+        <div class="upload-box" onclick="document.getElementById('pdfInput').click()">
+            <p style="font-size: 18px; color: #667eea;">📁 PDF Upload Karo</p>
+            <input type="file" id="pdfInput" accept=".pdf">
+        </div>
+
+        <div class="controls" id="controls">
+            <div class="info" id="pdfInfo"></div>
+            
+            <div class="input-group">
+                <label>Page Range (Optional):</label>
+                <input type="text" id="pageRange" placeholder="e.g. 1-5 ya 1,3,5 (Khali chhodo for all pages)">
+            </div>
+            
+            <button onclick="extractToExcel()" id="extractBtn">🔍 Extract to Excel</button>
+            <div class="loading" id="loading">Data extract ho raha hai... ⏳</div>
+            <div class="progress" id="progress"><div class="progress-bar" id="progressBar"></div></div>
+            
+            <div class="preview-box" id="previewBox" style="display: none;">
+                <h3 style="margin-bottom: 10px;">Data Preview:</h3>
+                <div id="previewTable"></div>
+            </div>
+            
+            <button class="download-btn" id="downloadBtn" onclick="downloadExcel()">⬇️ Download Excel (.xlsx)</button>
+        </div>
+    </div>
+
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        
+        let extractedData = [];
+        let fileName = '';
+
+        document.getElementById('pdfInput').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                fileName = file.name.replace('.pdf', '');
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({data: arrayBuffer}).promise;
+                
+                document.getElementById('pdfInfo').textContent = `File: ${file.name} | Pages: ${pdf.numPages}`;
+                document.getElementById('controls').style.display = 'block';
+                document.getElementById('previewBox').style.display = 'none';
+                document.getElementById('downloadBtn').style.display = 'none';
+            }
+        });
+
+        async function extractToExcel() {
+            const file = document.getElementById('pdfInput').files[0];
+            if (!file) {
+                alert('Pehle PDF upload karo!');
+                return;
+            }
+
+            document.getElementById('extractBtn').disabled = true;
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('progress').style.display = 'block';
+            extractedData = [];
+
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({data: arrayBuffer}).promise;
+                const numPages = pdf.numPages;
+                
+                // Parse page range
+                let pagesToProcess = [];
+                const rangeInput = document.getElementById('pageRange').value.trim();
+                if (rangeInput) {
+                    if (rangeInput.includes('-')) {
+                        const [start, end] = rangeInput.split('-').map(n => parseInt(n));
+                        for (let i = start; i <= end && i <= numPages; i++) {
+                            pagesToProcess.push(i);
+                        }
+                    } else if (rangeInput.includes(',')) {
+                        pagesToProcess = rangeInput.split(',').map(n => parseInt(n.trim())).filter(n => n <= numPages);
+                    } else {
+                        const pageNum = parseInt(rangeInput);
+                        if (pageNum <= numPages) pagesToProcess.push(pageNum);
+                    }
+                } else {
+                    pagesToProcess = Array.from({length: numPages}, (_, i) => i + 1);
+                }
+
+                for (let i = 0; i < pagesToProcess.length; i++) {
+                    const pageNum = pagesToProcess[i];
+                    const page = await pdf.getPage(pageNum);
+                    const textContent = await page.getTextContent();
+                    
+                    // Group text by Y position to create rows
+                    const items = textContent.items;
+                    const rows = {};
+                    
+                    items.forEach(item => {
+                        const y = Math.round(item.transform[5]);
+                        if (!rows[y]) rows[y] = [];
+                        rows[y].push({ text: item.str, x: item.transform[4] });
+                    });
+                    
+                    // Sort by Y (descending) and X (ascending)
+                    const sortedY = Object.keys(rows).sort((a, b) => b - a);
+                    sortedY.forEach(y => {
+                        const rowItems = rows[y].sort((a, b) => a.x - b.x);
+                        const rowText = rowItems.map(item => item.text).join(' | ');
+                        extractedData.push([`Page ${pageNum}`, rowText]);
+                    });
+                    
+                    const progress = ((i + 1) / pagesToProcess.length * 100).toFixed(0);
+                    document.getElementById('progressBar').style.width = progress + '%';
+                }
+
+                // Show preview
+                let html = '<table><tr><th>Page</th><th>Text</th></tr>';
+                extractedData.slice(0, 15).forEach(row => {
+                    html += `<tr><td>${row[0]}</td><td>${row[1].substring(0, 100)}${row[1].length > 100? '...' : ''}</td></tr>`;
+                });
+                html += '</table>';
+                
+                if (extractedData.length > 15) {
+                    html += `<p style="text-align: center; margin-top: 10px; color: #999;">... aur ${extractedData.length - 15} rows</p>`;
+                }
+                
+                document.getElementById('previewTable').innerHTML = html;
+                document.getElementById('previewBox').style.display = 'block';
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('progress').style.display = 'none';
+                document.getElementById('extractBtn').disabled = false;
+                document.getElementById('downloadBtn').style.display = 'block';
+                
+                alert('Data extract ho gaya! 🎉');
+                
+            } catch (error) {
+                console.error(error);
+                alert('Error: PDF se data extract nahi ho paya. Text-based PDF use karo.');
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('progress').style.display = 'none';
+                document.getElementById('extractBtn').disabled = false;
+            }
+        }
+
+        function downloadExcel() {
+            const ws = XLSX.utils.aoa_to_sheet([['Page', 'Extracted Text'],...extractedData]);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'PDF Data');
+            XLSX.writeFile(wb, `${fileName}-nitesh-tools.xlsx`);
+        }
+    </script>
+</body>
+</html>

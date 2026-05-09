@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crop Image - Nitesh Tools</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+.container { 
+            max-width: 900px; margin: 0 auto; background: white; 
+            border-radius: 15px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+.header { text-align: center; margin-bottom: 20px; }
+.header h1 { color: #667eea; font-size: 28px; }
+.back-btn { 
+            display: inline-block; margin-bottom: 20px; color: #667eea; 
+            text-decoration: none; font-weight: 600;
+        }
+.upload-box { 
+            border: 3px dashed #667eea; border-radius: 10px; 
+            padding: 40px; text-align: center; cursor: pointer; margin-bottom: 20px;
+        }
+.upload-box:hover { background: #f8f9ff; }
+.upload-box input { display: none; }
+.crop-area { display: none; margin: 20px 0; }
+.img-container { max-height: 500px; margin-bottom: 20px; }
+.img-container img { max-width: 100%; display: block; }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 20px 0; }
+.btn-small { 
+            padding: 10px; background: #f8f9ff; border: 2px solid #ddd; 
+            border-radius: 8px; cursor: pointer; font-weight: 600; transition: 0.3s;
+        }
+.btn-small:hover { border-color: #667eea; background: #f8f9ff; }
+        button { 
+            width: 100%; padding: 15px; background: #667eea; color: white; 
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #5a6fd8; }
+.download-btn { background: #28a745!important; display: none; }
+.info { padding: 15px; background: #d1ecf1; border-radius: 8px; margin: 15px 0; text-align: center; color: #0c5460; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-btn">← Back to Home</a>
+        <div class="header">
+            <h1>✂️ Crop Image</h1>
+            <p>Photo ko crop karo - Square, 16:9, Free ratio</p>
+        </div>
+
+        <div class="info">💡 Tip: Mouse se drag karke crop area select karo</div>
+
+        <div class="upload-box" onclick="document.getElementById('imageInput').click()">
+            <p style="font-size: 18px; color: #667eea;">📁 Image Upload Karo</p>
+            <p style="color: #999; margin-top: 10px;">JPG, PNG, WEBP supported</p>
+            <input type="file" id="imageInput" accept="image/*">
+        </div>
+
+        <div class="crop-area" id="cropArea">
+            <div class="img-container">
+                <img id="image" src="" alt="Crop Image">
+            </div>
+            
+            <div class="controls">
+                <button class="btn-small" onclick="setAspectRatio(1)">1:1 Square</button>
+                <button class="btn-small" onclick="setAspectRatio(16/9)">16:9</button>
+                <button class="btn-small" onclick="setAspectRatio(4/3)">4:3</button>
+                <button class="btn-small" onclick="setAspectRatio(0)">Free</button>
+                <button class="btn-small" onclick="rotate(-90)">↺ Left</button>
+                <button class="btn-small" onclick="rotate(90)">↻ Right</button>
+            </div>
+            
+            <button onclick="cropImage()">✂️ Crop Image</button>
+            <button class="download-btn" id="downloadBtn" onclick="downloadImage()">⬇️ Download Cropped Image</button>
+        </div>
+    </div>
+
+    <script>
+        let cropper = null;
+        let croppedCanvas = null;
+
+        document.getElementById('imageInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const image = document.getElementById('image');
+                    image.src = event.target.result;
+                    document.getElementById('cropArea').style.display = 'block';
+                    document.getElementById('downloadBtn').style.display = 'none';
+                    
+                    if (cropper) {
+                        cropper.destroy();
+                    }
+                    
+                    image.onload = function() {
+                        cropper = new Cropper(image, {
+                            aspectRatio: 0,
+                            viewMode: 1,
+                            autoCropArea: 0.8,
+                            responsive: true,
+                        });
+                    }
+                }
+                reader.readAsDataURL(file);
+            }
+        });
+
+        function setAspectRatio(ratio) {
+            if (cropper) {
+                cropper.setAspectRatio(ratio);
+            }
+        }
+
+        function rotate(deg) {
+            if (cropper) {
+                cropper.rotate(deg);
+            }
+        }
+
+        function cropImage() {
+            if (!cropper) {
+                alert('Pehle image upload karo!');
+                return;
+            }
+
+            croppedCanvas = cropper.getCroppedCanvas({
+                maxWidth: 4096,
+                maxHeight: 4096,
+                imageSmoothingEnabled: true,
+                imageSmoothingQuality: 'high',
+            });
+
+            document.getElementById('downloadBtn').style.display = 'block';
+            alert('Image crop ho gayi! 🎉');
+        }
+
+        function downloadImage() {
+            if (!croppedCanvas) return;
+            
+            croppedCanvas.toBlob(function(blob) {
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(blob);
+                link.download = 'nitesh-tools-cropped.png';
+                link.click();
+            }, 'image/png', 1.0);
+        }
+    </script>
+</body>
+</html>

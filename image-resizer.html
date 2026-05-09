@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nitesh Tools - Image Resizer</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+      .container { 
+            max-width: 600px; margin: 0 auto; background: white; 
+            border-radius: 15px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+      .logo { text-align: center; margin-bottom: 30px; }
+      .logo h1 { color: #667eea; font-size: 32px; margin-bottom: 5px; }
+      .logo p { color: #666; font-size: 14px; }
+      .upload-box { 
+            border: 3px dashed #667eea; border-radius: 10px; 
+            padding: 40px; text-align: center; cursor: pointer; margin-bottom: 20px;
+            transition: 0.3s;
+        }
+      .upload-box:hover { background: #f8f9ff; }
+      .upload-box input { display: none; }
+      .controls { display: none; margin-top: 20px; }
+      .input-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: 600; color: #333; }
+        input[type="number"] { 
+            width: 100%; padding: 12px; border: 2px solid #ddd; 
+            border-radius: 8px; font-size: 16px;
+        }
+        button { 
+            width: 100%; padding: 15px; background: #667eea; color: white; 
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #5a6fd8; }
+        #preview { max-width: 100%; margin-top: 20px; border-radius: 8px; display: none; }
+       .download-btn { background: #28a745!important; display: none; }
+       .download-btn:hover { background: #218838!important; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="logo">
+            <h1>Nitesh Tools</h1>
+            <p>Free Image Resizer Tool</p>
+        </div>
+
+        <div class="upload-box" onclick="document.getElementById('imageInput').click()">
+            <p style="font-size: 18px; color: #667eea;">📁 Click karke Image Upload karo</p>
+            <p style="color: #999; margin-top: 10px;">JPG, PNG, WEBP support</p>
+            <input type="file" id="imageInput" accept="image/*">
+        </div>
+
+        <img id="preview" alt="Preview">
+
+        <div class="controls" id="controls">
+            <div class="input-group">
+                <label>Width (px):</label>
+                <input type="number" id="width" placeholder="Ex: 800">
+            </div>
+            <div class="input-group">
+                <label>Height (px):</label>
+                <input type="number" id="height" placeholder="Ex: 600">
+            </div>
+            <button onclick="resizeImage()">Resize Karo</button>
+            <button class="download-btn" id="downloadBtn" onclick="downloadImage()">⬇️ Download Image</button>
+        </div>
+    </div>
+
+    <script>
+        let originalImage = null;
+        let resizedImageUrl = null;
+        
+        document.getElementById('imageInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    originalImage = new Image();
+                    originalImage.onload = function() {
+                        document.getElementById('width').value = originalImage.width;
+                        document.getElementById('height').value = originalImage.height;
+                        document.getElementById('preview').src = event.target.result;
+                        document.getElementById('preview').style.display = 'block';
+                        document.getElementById('controls').style.display = 'block';
+                        document.getElementById('downloadBtn').style.display = 'none';
+                    }
+                    originalImage.src = event.target.result;
+                }
+                reader.readAsDataURL(file);
+            }
+        });
+
+        function resizeImage() {
+            const width = parseInt(document.getElementById('width').value);
+            const height = parseInt(document.getElementById('height').value);
+            
+            if (!width ||!height) {
+                alert('Width aur Height dono dalo!');
+                return;
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(originalImage, 0, 0, width, height);
+            
+            canvas.toBlob(function(blob) {
+                resizedImageUrl = URL.createObjectURL(blob);
+                document.getElementById('preview').src = resizedImageUrl;
+                document.getElementById('downloadBtn').style.display = 'block';
+            });
+        }
+
+        function downloadImage() {
+            const width = document.getElementById('width').value;
+            const height = document.getElementById('height').value;
+            const link = document.createElement('a');
+            link.href = resizedImageUrl;
+            link.download = `nitesh-tools-resized-${width}x${height}.png`;
+            link.click();
+        }
+    </script>
+</body>

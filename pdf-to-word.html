@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF to Word - Nitesh Tools</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+.container { 
+            max-width: 700px; margin: 0 auto; background: white; 
+            border-radius: 15px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+.header { text-align: center; margin-bottom: 20px; }
+.header h1 { color: #667eea; font-size: 28px; }
+.back-btn { 
+            display: inline-block; margin-bottom: 20px; color: #667eea; 
+            text-decoration: none; font-weight: 600;
+        }
+.upload-box { 
+            border: 3px dashed #667eea; border-radius: 10px; 
+            padding: 40px; text-align: center; cursor: pointer; margin-bottom: 20px;
+        }
+.upload-box:hover { background: #f8f9ff; }
+.upload-box input { display: none; }
+.controls { display: none; margin-top: 20px; }
+.info { padding: 15px; background: #f8f9ff; border-radius: 8px; margin: 15px 0; text-align: center; }
+.warning { background: #fff3cd; color: #856404; }
+.preview-box { 
+            max-height: 300px; overflow-y: auto; padding: 15px; 
+            background: #f8f9ff; border-radius: 8px; margin: 15px 0;
+            font-size: 14px; line-height: 1.6; white-space: pre-wrap;
+        }
+        button { 
+            width: 100%; padding: 15px; background: #667eea; color: white; 
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #5a6fd8; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+.download-btn { background: #28a745!important; display: none; }
+.loading { display: none; text-align: center; color: #667eea; font-weight: 600; margin: 20px 0; }
+.progress { 
+            width: 100%; height: 8px; background: #f0f0f0; 
+            border-radius: 10px; overflow: hidden; margin: 10px 0; display: none;
+        }
+.progress-bar { 
+            height: 100%; background: #667eea; width: 0%; 
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-btn">← Back to Home</a>
+        <div class="header">
+            <h1>📄➡️📝 PDF to Word</h1>
+            <p>PDF se text extract karke Word file banao</p>
+        </div>
+
+        <div class="info warning">⚠️ Note: Ye tool sirf text extract karta hai. Images/tables properly convert nahi hongi. Text-based PDF ke liye best hai.</div>
+
+        <div class="upload-box" onclick="document.getElementById('pdfInput').click()">
+            <p style="font-size: 18px; color: #667eea;">📁 PDF Upload Karo</p>
+            <input type="file" id="pdfInput" accept=".pdf">
+        </div>
+
+        <div class="controls" id="controls">
+            <div class="info" id="pdfInfo"></div>
+            
+            <button onclick="extractText()" id="extractBtn">🔍 Extract Text from PDF</button>
+            <div class="loading" id="loading">Text extract ho raha hai... ⏳</div>
+            <div class="progress" id="progress"><div class="progress-bar" id="progressBar"></div></div>
+            
+            <div class="preview-box" id="previewBox" style="display: none;">
+                <h3 style="margin-bottom: 10px;">Preview:</h3>
+                <div id="previewText"></div>
+            </div>
+            
+            <button class="download-btn" id="downloadBtn" onclick="downloadWord()">⬇️ Download as Word (.doc)</button>
+        </div>
+    </div>
+
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        
+        let extractedText = '';
+        let pdfName = '';
+
+        document.getElementById('pdfInput').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                pdfName = file.name.replace('.pdf', '');
+                document.getElementById('pdfInfo').textContent = `File: ${file.name} | Size: ${(file.size/1024).toFixed(2)} KB`;
+                document.getElementById('controls').style.display = 'block';
+                document.getElementById('previewBox').style.display = 'none';
+                document.getElementById('downloadBtn').style.display = 'none';
+            }
+        });
+
+        async function extractText() {
+            const file = document.getElementById('pdfInput').files[0];
+            if (!file) {
+                alert('Pehle PDF upload karo!');
+                return;
+            }
+
+            document.getElementById('extractBtn').disabled = true;
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('progress').style.display = 'block';
+            extractedText = '';
+
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({data: arrayBuffer}).promise;
+                const numPages = pdf.numPages;
+
+                for (let i = 1; i <= numPages; i++) {
+                    const page = await pdf.getPage(i);
+                    const textContent = await page.getTextContent();
+                    const pageText = textContent.items.map(item => item.str).join(' ');
+                    extractedText += `--- Page ${i} ---\n${pageText}\n\n`;
+                    
+                    const progress = (i / numPages * 100).toFixed(0);
+                    document.getElementById('progressBar').style.width = progress + '%';
+                }
+
+                document.getElementById('previewText').textContent = extractedText.substring(0, 1000) + (extractedText.length > 1000? '...' : '');
+                document.getElementById('previewBox').style.display = 'block';
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('progress').style.display = 'none';
+                document.getElementById('extractBtn').disabled = false;
+                document.getElementById('downloadBtn').style.display = 'block';
+                
+                alert('Text extract ho gaya! 🎉');
+                
+            } catch (error) {
+                alert('Error: PDF read nahi ho paya. Text-based PDF use karo.');
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('progress').style.display = 'none';
+                document.getElementById('extractBtn').disabled = false;
+            }
+        }
+
+        function downloadWord() {
+            const htmlContent = `
+                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                <head><meta charset='utf-8'><title>Document</title></head>
+                <body>
+                    <div style='font-family: Arial; font-size: 12pt; line-height: 1.5;'>
+                        ${extractedText.replace(/\n/g, '<br>')}
+                    </div>
+                </body>
+                </html>
+            `;
+            
+            const blob = new Blob([htmlContent], { type: 'application/msword' });
+            saveAs(blob, `${pdfName}-nitesh-tools.doc`);
+        }
+    </script>
+</body>
+</html>

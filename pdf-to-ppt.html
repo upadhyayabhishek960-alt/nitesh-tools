@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF to PPT - Nitesh Tools</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pizzip/3.1.4/pizzip.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+.container { 
+            max-width: 700px; margin: 0 auto; background: white; 
+            border-radius: 15px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+.header { text-align: center; margin-bottom: 20px; }
+.header h1 { color: #667eea; font-size: 28px; }
+.back-btn { 
+            display: inline-block; margin-bottom: 20px; color: #667eea; 
+            text-decoration: none; font-weight: 600;
+        }
+.upload-box { 
+            border: 3px dashed #667eea; border-radius: 10px; 
+            padding: 40px; text-align: center; cursor: pointer; margin-bottom: 20px;
+        }
+.upload-box:hover { background: #f8f9ff; }
+.upload-box input { display: none; }
+.controls { display: none; margin-top: 20px; }
+.info { padding: 15px; background: #f8f9ff; border-radius: 8px; margin: 15px 0; text-align: center; }
+.warning { background: #fff3cd; color: #856404; }
+.input-group { margin: 15px 0; }
+.input-group label { display: block; margin-bottom: 8px; font-weight: 600; }
+.input-group select { 
+            width: 100%; padding: 12px; border: 2px solid #ddd; 
+            border-radius: 8px; font-size: 16px;
+        }
+        button { 
+            width: 100%; padding: 15px; background: #667eea; color: white; 
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #5a6fd8; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+.download-btn { background: #28a745!important; display: none; }
+.loading { display: none; text-align: center; color: #667eea; font-weight: 600; margin: 20px 0; }
+.progress { 
+            width: 100%; height: 8px; background: #f0f0f0; 
+            border-radius: 10px; overflow: hidden; margin: 10px 0; display: none;
+        }
+.progress-bar { 
+            height: 100%; background: #667eea; width: 0%; 
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-btn">← Back to Home</a>
+        <div class="header">
+            <h1>📄➡️📽️ PDF to PPT</h1>
+            <p>PDF ke har page ko PowerPoint slide banao</p>
+        </div>
+
+        <div class="info warning">⚠️ Note: Har PDF page ek image slide banega. Text editable nahi hoga.</div>
+
+        <div class="upload-box" onclick="document.getElementById('pdfInput').click()">
+            <p style="font-size: 18px; color: #667eea;">📁 PDF Upload Karo</p>
+            <input type="file" id="pdfInput" accept=".pdf">
+        </div>
+
+        <div class="controls" id="controls">
+            <div class="info" id="pdfInfo"></div>
+            
+            <div class="input-group">
+                <label>Slide Size:</label>
+                <select id="slideSize">
+                    <option value="16x9">16:9 Widescreen (1920x1080)</option>
+                    <option value="4x3">4:3 Standard (1024x768)</option>
+                    <option value="a4">A4 Portrait</option>
+                </select>
+            </div>
+            
+            <button onclick="convertToPPT()" id="convertBtn">🔄 Convert to PPT</button>
+            <div class="loading" id="loading">PPT ban raha hai... ⏳</div>
+            <div class="progress" id="progress"><div class="progress-bar" id="progressBar"></div></div>
+            
+            <button class="download-btn" id="downloadBtn" onclick="downloadPPT()">⬇️ Download PPTX</button>
+        </div>
+    </div>
+
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        
+        let pdfArrayBuffer = null;
+        let pptxBlob = null;
+        let fileName = '';
+
+        document.getElementById('pdfInput').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                fileName = file.name.replace('.pdf', '');
+                pdfArrayBuffer = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({data: pdfArrayBuffer}).promise;
+                
+                document.getElementById('pdfInfo').textContent = `File: ${file.name} | Pages: ${pdf.numPages}`;
+                document.getElementById('controls').style.display = 'block';
+                document.getElementById('downloadBtn').style.display = 'none';
+            }
+        });
+
+        async function convertToPPT() {
+            if (!pdfArrayBuffer) {
+                alert('Pehle PDF upload karo!');
+                return;
+            }
+
+            document.getElementById('convertBtn').disabled = true;
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('progress').style.display = 'block';
+
+            try {
+                const pdf = await pdfjsLib.getDocument({data: pdfArrayBuffer}).promise;
+                const numPages = pdf.numPages;
+                const slideSize = document.getElementById('slideSize').value;
+                
+                let width, height;
+                if (slideSize === '16x9') { width = 1920; height = 1080; }
+                else if (slideSize === '4x3') { width = 1024; height = 768; }
+                else { width = 595; height = 842; }
+                
+                // Create PPTX structure using PptxGenJS approach
+                const zip = new PizZip();
+                
+                // [Content_Types].xml
+                zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+    <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+    <Default Extension="xml" ContentType="application/xml"/>
+    <Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
+    ${Array.from({length: numPages}, (_, i) => `<Override PartName="/ppt/slides/slide${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('')}
+</Types>`);
+
+                // _rels/.rels
+                zip.folder('_rels').file('.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+    <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/>
+</Relationships>`);
+
+                // ppt/presentation.xml
+                const slideRefs = Array.from({length: numPages}, (_, i) => 
+                    `<p:sldId id="${256+i}" r:id="rId${i+2}"/>`
+                ).join('');
+                
+                zip.folder('ppt').file('presentation.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:presentation xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+    <p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>
+    <p:sldIdLst>${slideRefs}</p:sldIdLst>
+    <p:sldSz cx="${width*12700}" cy="${height*12700}"/>
+</p:presentation>`);
+
+                // ppt/_rels/presentation.xml.rels
+                const slideRels = Array.from({length: numPages}, (_, i) => 
+                    `<Relationship Id="rId${i+2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${i+1}.xml"/>`
+                ).join('');
+                
+                zip.folder('ppt').folder('_rels').file('presentation.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+    <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>
+    ${slideRels}
+</Relationships>`);
+
+                // Create slides from PDF pages
+                const slidesFolder = zip.folder('ppt').folder('slides');
+                
+                for (let i = 1; i <= numPages; i++) {
+                    const page = await pdf.getPage(i);
+                    const viewport = page.getViewport({ scale: 2.0 });
+                    const canvas = document.createElement('canvas');
+                    const context = canvas.getContext('2d');
+                    canvas.width = viewport.width;
+                    canvas.height = viewport.height;
+                    
+                    await page.render({ canvasContext: context, viewport: viewport }).promise;
+                    const imageData = canvas.toDataURL('image/png').split(',')[1];
+                    
+                    // Save image
+                    zip.folder('ppt').folder('media').file(`image${i}.png`, imageData, {base64: true});
+                    
+                    // Create slide XML with image
+                    const slideXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+    <p:cSld>
+        <p:spTree>
+            <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+            <p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
+            <p:pic>
+                <p:nvPicPr><p:cNvPr id="2" name="Picture ${i}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>
+                <p:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
+                <p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${width*12700}" cy="${height*12700}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>
+            </p:pic>
+        </p:spTree>
+    </p:cSld>
+</p:sld>`;
+                    
+                    slidesFolder.file(`slide${i}.xml`, slideXml);
+                    
+                    // Slide rels
+                    slidesFolder.folder('_rels').file(`slide${i}.xml.rels`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+    <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image${i}.png"/>
+</Relationships>`);
+                    
+                    const progress = (i / numPages * 100).toFixed(0);
+                    document.getElementById('progressBar').style.width = progress + '%';
+                }
+                
+                // Minimal slide master
+                zip.folder('ppt').folder('slideMasters').file('slideMaster1.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p:sldMaster xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
+    <p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr></p:spTree></p:cSld>
+</p:sldMaster>`);
+                
+                pptxBlob = await zip.generateAsync({type: 'blob'});
+                
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('progress').style.display = 'none';
+                document.getElementById('convertBtn').disabled = false;
+                document.getElementById('downloadBtn').style.display = 'block';
+                alert('PPT ban gaya! 🎉');
+                
+            } catch (error) {
+                console.error(error);
+                alert('Error: PPT convert nahi ho paya.');
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('progress').style.display = 'none';
+                document.getElementById('convertBtn').disabled = false;
+            }
+        }
+
+        function downloadPPT() {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(pptxBlob);
+            link.download = `${fileName}-nitesh-tools.pptx`;
+            link.click();
+        }
+    </script>
+</body>
+</html>

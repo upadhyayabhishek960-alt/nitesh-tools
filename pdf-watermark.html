@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Watermark - Nitesh Tools</title>
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+.container { 
+            max-width: 700px; margin: 0 auto; background: white; 
+            border-radius: 15px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+.header { text-align: center; margin-bottom: 20px; }
+.header h1 { color: #667eea; font-size: 28px; }
+.back-btn { 
+            display: inline-block; margin-bottom: 20px; color: #667eea; 
+            text-decoration: none; font-weight: 600;
+        }
+.upload-box { 
+            border: 3px dashed #667eea; border-radius: 10px; 
+            padding: 40px; text-align: center; cursor: pointer; margin-bottom: 20px;
+        }
+.upload-box:hover { background: #f8f9ff; }
+.upload-box input { display: none; }
+.controls { display: none; margin-top: 20px; }
+.info { padding: 15px; background: #f8f9ff; border-radius: 8px; margin: 15px 0; text-align: center; }
+.input-group { margin: 15px 0; }
+.input-group label { display: block; margin-bottom: 8px; font-weight: 600; }
+.input-group input,.input-group select { 
+            width: 100%; padding: 12px; border: 2px solid #ddd; 
+            border-radius: 8px; font-size: 16px;
+        }
+.input-group input[type="color"] { height: 50px; cursor: pointer; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        button { 
+            width: 100%; padding: 15px; background: #667eea; color: white; 
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #5a6fd8; }
+.download-btn { background: #28a745!important; display: none; }
+.loading { display: none; text-align: center; color: #667eea; font-weight: 600; margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-btn">← Back to Home</a>
+        <div class="header">
+            <h1>💧 PDF Watermark</h1>
+            <p>PDF me text ya logo watermark lagao</p>
+        </div>
+
+        <div class="upload-box" onclick="document.getElementById('pdfInput').click()">
+            <p style="font-size: 18px; color: #667eea;">📁 PDF Upload Karo</p>
+            <input type="file" id="pdfInput" accept=".pdf">
+        </div>
+
+        <div class="controls" id="controls">
+            <div class="info" id="pdfInfo"></div>
+            
+            <div class="input-group">
+                <label>Watermark Text:</label>
+                <input type="text" id="watermarkText" placeholder="CONFIDENTIAL" value="CONFIDENTIAL">
+            </div>
+
+            <div class="grid-2">
+                <div class="input-group">
+                    <label>Font Size:</label>
+                    <input type="number" id="fontSize" value="50" min="20" max="200">
+                </div>
+                <div class="input-group">
+                    <label>Opacity (0-1):</label>
+                    <input type="number" id="opacity" value="0.3" min="0.1" max="1" step="0.1">
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="input-group">
+                    <label>Color:</label>
+                    <input type="color" id="color" value="#ff0000">
+                </div>
+                <div class="input-group">
+                    <label>Position:</label>
+                    <select id="position">
+                        <option value="center">Center</option>
+                        <option value="top-left">Top Left</option>
+                        <option value="top-right">Top Right</option>
+                        <option value="bottom-left">Bottom Left</option>
+                        <option value="bottom-right">Bottom Right</option>
+                        <option value="diagonal">Diagonal</option>
+                    </select>
+                </div>
+            </div>
+            
+            <button onclick="addWatermark()">💧 Add Watermark</button>
+            <div class="loading" id="loading">Watermark lag raha hai... ⏳</div>
+            <button class="download-btn" id="downloadBtn" onclick="downloadPDF()">⬇️ Download PDF</button>
+        </div>
+    </div>
+
+    <script>
+        let pdfDoc = null;
+        let pdfBytes = null;
+        let watermarkedPdfBytes = null;
+
+        document.getElementById('pdfInput').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const arrayBuffer = await file.arrayBuffer();
+                pdfBytes = arrayBuffer;
+                pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer);
+                document.getElementById('pdfInfo').textContent = `PDF loaded: ${pdfDoc.getPageCount()} pages`;
+                document.getElementById('controls').style.display = 'block';
+            }
+        });
+
+        async function addWatermark() {
+            const text = document.getElementById('watermarkText').value;
+            const fontSize = parseInt(document.getElementById('fontSize').value);
+            const opacity = parseFloat(document.getElementById('opacity').value);
+            const color = document.getElementById('color').value;
+            const position = document.getElementById('position').value;
+
+            if (!text) {
+                alert('Watermark text likho!');
+                return;
+            }
+
+            document.getElementById('loading').style.display = 'block';
+
+            const pdfDoc = await PDFLib.PDFDocument.load(pdfBytes);
+            const pages = pdfDoc.getPages();
+            const helveticaFont = await pdfDoc.embedFont(PDFLib.StandardFonts.HelveticaBold);
+            
+            const rgb = hexToRgb(color);
+            const pdfColor = PDFLib.rgb(rgb.r/255, rgb.g/255, rgb.b/255);
+
+            pages.forEach(page => {
+                const { width, height } = page.getSize();
+                const textWidth = helveticaFont.widthOfTextAtSize(text, fontSize);
+                const textHeight = fontSize;
+
+                let x, y, rotation = 0;
+
+                switch(position) {
+                    case 'center':
+                        x = (width - textWidth) / 2;
+                        y = height / 2;
+                        break;
+                    case 'top-left':
+                        x = 50;
+                        y = height - 50;
+                        break;
+                    case 'top-right':
+                        x = width - textWidth - 50;
+                        y = height - 50;
+                        break;
+                    case 'bottom-left':
+                        x = 50;
+                        y = 50;
+                        break;
+                    case 'bottom-right':
+                        x = width - textWidth - 50;
+                        y = 50;
+                        break;
+                    case 'diagonal':
+                        x = width / 2;
+                        y = height / 2;
+                        rotation = PDFLib.degrees(-45);
+                        break;
+                }
+
+                page.drawText(text, {
+                    x: x,
+                    y: y,
+                    size: fontSize,
+                    font: helveticaFont,
+                    color: pdfColor,
+                    opacity: opacity,
+                    rotate: rotation,
+                });
+            });
+
+            watermarkedPdfBytes = await pdfDoc.save();
+            
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('downloadBtn').style.display = 'block';
+            alert('Watermark lag gaya! 🎉');
+        }
+
+        function hexToRgb(hex) {
+            const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+            return result? {
+                r: parseInt(result[1], 16),
+                g: parseInt(result[2], 16),
+                b: parseInt(result[3], 16)
+            } : {r: 255, g: 0, b: 0};
+        }
+
+        function downloadPDF() {
+            const blob = new Blob([watermarkedPdfBytes], { type: 'application/pdf' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'nitesh-tools-watermarked.pdf';
+            link.click();
+        }
+    </script>
+</body>
+</html>

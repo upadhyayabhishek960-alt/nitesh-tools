@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Compressor - Nitesh Tools</title>
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+      .container { 
+            max-width: 600px; margin: 0 auto; background: white; 
+            border-radius: 15px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+      .header { text-align: center; margin-bottom: 20px; }
+      .header h1 { color: #667eea; font-size: 28px; }
+      .back-btn { 
+            display: inline-block; margin-bottom: 20px; color: #667eea; 
+            text-decoration: none; font-weight: 600;
+        }
+      .upload-box { 
+            border: 3px dashed #667eea; border-radius: 10px; 
+            padding: 40px; text-align: center; cursor: pointer; margin-bottom: 20px;
+        }
+      .upload-box:hover { background: #f8f9ff; }
+      .upload-box input { display: none; }
+      .controls { display: none; margin-top: 20px; }
+      .quality-box { margin: 20px 0; }
+        label { display: block; margin-bottom: 10px; font-weight: 600; color: #333; }
+        select { 
+            width: 100%; padding: 12px; border: 2px solid #ddd; 
+            border-radius: 8px; font-size: 16px;
+        }
+        button { 
+            width: 100%; padding: 15px; background: #667eea; color: white; 
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #5a6fd8; }
+      .info { display: flex; justify-content: space-between; margin: 15px 0; padding: 15px; background: #f8f9ff; border-radius: 8px; }
+      .download-btn { background: #28a745!important; display: none; }
+      .loading { display: none; text-align: center; color: #667eea; font-weight: 600; margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-btn">← Back to Home</a>
+        <div class="header">
+            <h1>📕 PDF Compressor</h1>
+            <p>PDF ka size 70% tak kam karo</p>
+        </div>
+
+        <div class="upload-box" onclick="document.getElementById('pdfInput').click()">
+            <p style="font-size: 18px; color: #667eea;">📁 PDF Upload Karo</p>
+            <p style="color: #999; margin-top: 10px;">Max 50MB</p>
+            <input type="file" id="pdfInput" accept=".pdf">
+        </div>
+
+        <div class="controls" id="controls">
+            <div class="info">
+                <div><strong>Original:</strong> <span id="originalSize">0 MB</span></div>
+                <div><strong>Compressed:</strong> <span id="newSize">0 MB</span></div>
+            </div>
+
+            <div class="quality-box">
+                <label>Compression Level:</label>
+                <select id="compressionLevel">
+                    <option value="0.3">High Compression - Kam quality, Sabse chhota size</option>
+                    <option value="0.5" selected>Medium - Balance quality aur size</option>
+                    <option value="0.7">Low Compression - Acchi quality, Thoda kam size</option>
+                </select>
+            </div>
+
+            <button onclick="compressPDF()">Compress PDF</button>
+            <div class="loading" id="loading">Compress ho raha hai... Please wait ⏳</div>
+            <button class="download-btn" id="downloadBtn" onclick="downloadPDF()">⬇️ Download Compressed PDF</button>
+        </div>
+    </div>
+
+    <script>
+        let originalPdfBytes = null;
+        let compressedPdfBytes = null;
+        let originalFileSize = 0;
+
+        document.getElementById('pdfInput').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                if (file.size > 50 * 1024 * 1024) {
+                    alert('PDF 50MB se badi hai! Chhoti PDF upload karo.');
+                    return;
+                }
+                originalFileSize = file.size;
+                document.getElementById('originalSize').textContent = formatBytes(file.size);
+                originalPdfBytes = await file.arrayBuffer();
+                document.getElementById('controls').style.display = 'block';
+                document.getElementById('downloadBtn').style.display = 'none';
+            }
+        });
+
+        async function compressPDF() {
+            document.getElementById('loading').style.display = 'block';
+            const quality = parseFloat(document.getElementById('compressionLevel').value);
+            
+            try {
+                const pdfDoc = await PDFLib.PDFDocument.load(originalPdfBytes);
+                const newPdf = await PDFLib.PDFDocument.create();
+                const pages = await newPdf.copyPages(pdfDoc, pdfDoc.getPageIndices());
+                
+                pages.forEach(page => {
+                    const { width, height } = page.getSize();
+                    page.scale(quality, quality);
+                    newPdf.addPage(page);
+                });
+
+                compressedPdfBytes = await newPdf.save();
+                document.getElementById('newSize').textContent = formatBytes(compressedPdfBytes.byteLength);
+                document.getElementById('downloadBtn').style.display = 'block';
+                document.getElementById('loading').style.display = 'none';
+                
+                const saved = ((originalFileSize - compressedPdfBytes.byteLength) / originalFileSize * 100).toFixed(1);
+                alert(`Ho gaya! ${saved}% size kam ho gaya 🎉`);
+            } catch (err) {
+                alert('Error: Ye PDF compress nahi ho payi. Dusri PDF try karo.');
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+
+        function downloadPDF() {
+            const blob = new Blob([compressedPdfBytes], { type: 'application/pdf' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `nitesh-tools-compressed.pdf`;
+            link.click();
+        }
+
+        function formatBytes(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            else if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+            else return (bytes / 1048576).toFixed(1) + ' MB';
+        }
+    </script>
+</body>
+</html>

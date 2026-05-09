@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Excel to PDF - Nitesh Tools</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+.container { 
+            max-width: 700px; margin: 0 auto; background: white; 
+            border-radius: 15px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+.header { text-align: center; margin-bottom: 20px; }
+.header h1 { color: #667eea; font-size: 28px; }
+.back-btn { 
+            display: inline-block; margin-bottom: 20px; color: #667eea; 
+            text-decoration: none; font-weight: 600;
+        }
+.upload-box { 
+            border: 3px dashed #667eea; border-radius: 10px; 
+            padding: 40px; text-align: center; cursor: pointer; margin-bottom: 20px;
+        }
+.upload-box:hover { background: #f8f9ff; }
+.upload-box input { display: none; }
+.controls { display: none; margin-top: 20px; }
+.info { padding: 15px; background: #f8f9ff; border-radius: 8px; margin: 15px 0; text-align: center; }
+.warning { background: #fff3cd; color: #856404; }
+.input-group { margin: 15px 0; }
+.input-group label { display: block; margin-bottom: 8px; font-weight: 600; }
+.input-group select { 
+            width: 100%; padding: 12px; border: 2px solid #ddd; 
+            border-radius: 8px; font-size: 16px;
+        }
+.checkbox-group { 
+            display: flex; align-items: center; gap: 10px; 
+            margin: 15px 0; padding: 15px; background: #f8f9ff; border-radius: 8px;
+        }
+.checkbox-group input[type="checkbox"] { width: 20px; height: 20px; cursor: pointer; }
+.preview-box { 
+            max-height: 300px; overflow: auto; padding: 15px; 
+            background: #f8f9ff; border-radius: 8px; margin: 15px 0;
+        }
+.preview-box table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.preview-box th,.preview-box td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+.preview-box th { background: #667eea; color: white; }
+        button { 
+            width: 100%; padding: 15px; background: #667eea; color: white; 
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #5a6fd8; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+.download-btn { background: #28a745!important; display: none; }
+.loading { display: none; text-align: center; color: #667eea; font-weight: 600; margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-btn">← Back to Home</a>
+        <div class="header">
+            <h1>📊➡️📄 Excel to PDF</h1>
+            <p>Excel sheet ko PDF me convert karo</p>
+        </div>
+
+        <div class="info warning">⚠️ Note: Complex charts/images convert nahi honge. Sirf data/tables convert honge.</div>
+
+        <div class="upload-box" onclick="document.getElementById('excelInput').click()">
+            <p style="font-size: 18px; color: #667eea;">📁 Excel File Upload Karo</p>
+            <p style="color: #999; margin-top: 10px;">.xls,.xlsx supported</p>
+            <input type="file" id="excelInput" accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        </div>
+
+        <div class="controls" id="controls">
+            <div class="info" id="fileInfo"></div>
+            
+            <div class="input-group">
+                <label>Sheet Select Karo:</label>
+                <select id="sheetSelect"></select>
+            </div>
+
+            <div class="input-group">
+                <label>Page Orientation:</label>
+                <select id="orientation">
+                    <option value="portrait">Portrait</option>
+                    <option value="landscape">Landscape</option>
+                </select>
+            </div>
+
+            <div class="checkbox-group">
+                <input type="checkbox" id="includeGridlines" checked>
+                <label for="includeGridlines">Gridlines include karo</label>
+            </div>
+            
+            <button onclick="convertToPDF()" id="convertBtn">🔄 Convert to PDF</button>
+            <div class="loading" id="loading">PDF ban raha hai... ⏳</div>
+            
+            <div class="preview-box" id="previewBox" style="display: none;">
+                <h3 style="margin-bottom: 10px;">Data Preview:</h3>
+                <div id="previewTable"></div>
+            </div>
+            
+            <button class="download-btn" id="downloadBtn" onclick="downloadPDF()">⬇️ Download PDF</button>
+        </div>
+    </div>
+
+    <script>
+        let workbook = null;
+        let pdfBytes = null;
+        let fileName = '';
+
+        document.getElementById('excelInput').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                fileName = file.name.replace(/\.(xls|xlsx)$/i, '');
+                const arrayBuffer = await file.arrayBuffer();
+                
+                try {
+                    workbook = XLSX.read(arrayBuffer, { type: 'array' });
+                    const sheetSelect = document.getElementById('sheetSelect');
+                    sheetSelect.innerHTML = '';
+                    
+                    workbook.SheetNames.forEach(sheetName => {
+                        const option = document.createElement('option');
+                        option.value = sheetName;
+                        option.textContent = sheetName;
+                        sheetSelect.appendChild(option);
+                    });
+                    
+                    document.getElementById('fileInfo').textContent = `File: ${file.name} | Sheets: ${workbook.SheetNames.length}`;
+                    document.getElementById('controls').style.display = 'block';
+                    showPreview();
+                    
+                } catch (error) {
+                    alert('Error: Excel file read nahi ho payi!');
+                }
+            }
+        });
+
+        document.getElementById('sheetSelect').addEventListener('change', showPreview);
+
+        function showPreview() {
+            const sheetName = document.getElementById('sheetSelect').value;
+            const worksheet = workbook.Sheets[sheetName];
+            const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+            
+            let html = '<table>';
+            jsonData.slice(0, 10).forEach((row, i) => {
+                html += '<tr>';
+                row.forEach(cell => {
+                    html += i === 0? `<th>${cell || ''}</th>` : `<td>${cell || ''}</td>`;
+                });
+                html += '</tr>';
+            });
+            html += '</table>';
+            
+            if (jsonData.length > 10) {
+                html += `<p style="text-align: center; margin-top: 10px; color: #999;">... aur ${jsonData.length - 10} rows</p>`;
+            }
+            
+            document.getElementById('previewTable').innerHTML = html;
+            document.getElementById('previewBox').style.display = 'block';
+        }
+
+        async function convertToPDF() {
+            if (!workbook) {
+                alert('Pehle Excel file upload karo!');
+                return;
+            }
+
+            document.getElementById('convertBtn').disabled = true;
+            document.getElementById('loading').style.display = 'block';
+
+            try {
+                const sheetName = document.getElementById('sheetSelect').value;
+                const orientation = document.getElementById('orientation').value;
+                const includeGridlines = document.getElementById('includeGridlines').checked;
+                
+                const worksheet = workbook.Sheets[sheetName];
+                const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+                
+                const pdfDoc = await PDFLib.PDFDocument.create();
+                const helveticaFont = await pdfDoc.embedFont(PDFLib.StandardFonts.Helvetica);
+                const helveticaBold = await pdfDoc.embedFont(PDFLib.StandardFonts.HelveticaBold);
+                
+                const pageWidth = orientation === 'landscape'? 841.89 : 595.28;
+                const pageHeight = orientation === 'landscape'? 595.28 : 841.89;
+                const margin = 40;
+                const fontSize = 9;
+                const cellPadding = 5;
+                const rowHeight = fontSize + 2 * cellPadding;
+                
+                let currentPage = pdfDoc.addPage([pageWidth, pageHeight]);
+                let y = pageHeight - margin;
+                
+                // Calculate column widths
+                const colWidths = [];
+                const numCols = Math.max(...jsonData.map(row => row.length));
+                const availableWidth = pageWidth - 2 * margin;
+                const colWidth = availableWidth / numCols;
+                
+                for (let i = 0; i < numCols; i++) {
+                    colWidths.push(colWidth);
+                }
+                
+                jsonData.forEach((row, rowIndex) => {
+                    if (y < margin + rowHeight) {
+                        currentPage = pdfDoc.addPage([pageWidth, pageHeight]);
+                        y = pageHeight - margin;
+                    }
+                    
+                    let x = margin;
+                    row.forEach((cell, colIndex) => {
+                        const cellText = String(cell || '');
+                        const isHeader = rowIndex === 0;
+                        
+                        // Draw cell background for header
+                        if (isHeader) {
+                            currentPage.drawRectangle({
+                                x: x,
+                                y: y - rowHeight,
+                                width: colWidths[colIndex],
+                                height: rowHeight,
+                                color: PDFLib.rgb(0.4, 0.49, 0.92),
+                            });
+                        }
+                        
+                        // Draw gridlines
+                        if (includeGridlines) {
+                            currentPage.drawRectangle({
+                                x: x,
+                                y: y - rowHeight,
+                                width: colWidths[colIndex],
+                                height: rowHeight,
+                                borderColor: PDFLib.rgb(0.8, 0.8, 0.8),
+                                borderWidth: 0.5,
+                            });
+                        }
+                        
+                        // Draw text
+                        const truncatedText = cellText.length > 30? cellText.substring(0, 27) + '...' : cellText;
+                        currentPage.drawText(truncatedText, {
+                            x: x + cellPadding,
+                            y: y - rowHeight + cellPadding,
+                            size: fontSize,
+                            font: isHeader? helveticaBold : helveticaFont,
+                            color: isHeader? PDFLib.rgb(1, 1, 1) : PDFLib.rgb(0, 0, 0),
+                        });
+                        
+                        x += colWidths[colIndex];
+                    });
+                    y -= rowHeight;
+                });
+                
+                pdfBytes = await pdfDoc.save();
+                
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('convertBtn').disabled = false;
+                document.getElementById('downloadBtn').style.display = 'block';
+                alert('PDF ban gaya! 🎉');
+                
+            } catch (error) {
+                console.error(error);
+                alert('Error: PDF convert nahi ho paya.');
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('convertBtn').disabled = false;
+            }
+        }
+
+        function downloadPDF() {
+            const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `${fileName}-nitesh-tools.pdf`;
+            link.click();
+        }
+    </script>
+</body>
+</html>

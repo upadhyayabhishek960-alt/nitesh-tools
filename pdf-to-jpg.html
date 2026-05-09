@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF to JPG - Nitesh Tools</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+     .container { 
+            max-width: 700px; margin: 0 auto; background: white; 
+            border-radius: 15px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+     .header { text-align: center; margin-bottom: 20px; }
+     .header h1 { color: #667eea; font-size: 28px; }
+     .back-btn { 
+            display: inline-block; margin-bottom: 20px; color: #667eea; 
+            text-decoration: none; font-weight: 600;
+        }
+     .upload-box { 
+            border: 3px dashed #667eea; border-radius: 10px; 
+            padding: 40px; text-align: center; cursor: pointer; margin-bottom: 20px;
+        }
+     .upload-box:hover { background: #f8f9ff; }
+     .upload-box input { display: none; }
+     .controls { display: none; margin-top: 20px; }
+        button { 
+            width: 100%; padding: 15px; background: #667eea; color: white; 
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #5a6fd8; }
+     .info { padding: 15px; background: #f8f9ff; border-radius: 8px; margin: 15px 0; text-align: center; }
+     .download-btn { background: #28a745!important; display: none; }
+     .loading { display: none; text-align: center; color: #667eea; font-weight: 600; margin: 20px 0; }
+      #preview { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 15px; margin-top: 20px; }
+     .page-preview { border: 2px solid #ddd; border-radius: 8px; overflow: hidden; }
+     .page-preview img { width: 100%; display: block; }
+     .page-preview p { background: #667eea; color: white; text-align: center; padding: 5px; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-btn">← Back to Home</a>
+        <div class="header">
+            <h1>📄➡️🖼️ PDF to JPG</h1>
+            <p>PDF ke har page ko JPG image me convert karo</p>
+        </div>
+
+        <div class="upload-box" onclick="document.getElementById('pdfInput').click()">
+            <p style="font-size: 18px; color: #667eea;">📁 PDF Upload Karo</p>
+            <p style="color: #999; margin-top: 10px;">Max 20MB</p>
+            <input type="file" id="pdfInput" accept=".pdf">
+        </div>
+
+        <div class="controls" id="controls">
+            <div class="info" id="pdfInfo">PDF load ho rahi hai...</div>
+            <button onclick="convertToJPG()">Convert to JPG</button>
+            <div class="loading" id="loading">Convert ho raha hai... ⏳</div>
+            <button class="download-btn" id="downloadBtn" onclick="downloadAll()">⬇️ Download All JPGs (ZIP)</button>
+            <div id="preview"></div>
+        </div>
+    </div>
+
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        let pdfDoc = null;
+        let imageBlobs = [];
+
+        document.getElementById('pdfInput').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                if (file.size > 20 * 1024) {
+                    alert('PDF 20MB se badi hai! Chhoti PDF upload karo.');
+                    return;
+                }
+                const arrayBuffer = await file.arrayBuffer();
+                pdfDoc = await pdfjsLib.getDocument(arrayBuffer).promise;
+                document.getElementById('pdfInfo').textContent = `PDF loaded: ${pdfDoc.numPages} pages`;
+                document.getElementById('controls').style.display = 'block';
+                document.getElementById('downloadBtn').style.display = 'none';
+                document.getElementById('preview').innerHTML = '';
+            }
+        });
+
+        async function convertToJPG() {
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('preview').innerHTML = '';
+            imageBlobs = [];
+
+            for (let i = 1; i <= pdfDoc.numPages; i++) {
+                const page = await pdfDoc.getPage(i);
+                const viewport = page.getViewport({ scale: 2.0 });
+                const canvas = document.createElement('canvas');
+                const context = canvas.getContext('2d');
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+
+                await page.render({ canvasContext: context, viewport: viewport }).promise;
+                
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+                imageBlobs.push({ blob: blob, name: `page-${i}.jpg` });
+
+                const imgUrl = URL.createObjectURL(blob);
+                const previewDiv = document.createElement('div');
+                previewDiv.className = 'page-preview';
+                previewDiv.innerHTML = `<img src="${imgUrl}"><p>Page ${i}</p>`;
+                document.getElementById('preview').appendChild(previewDiv);
+            }
+
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('downloadBtn').style.display = 'block';
+        }
+
+        async function downloadAll() {
+            const zip = new JSZip();
+            imageBlobs.forEach(item => {
+                zip.file(item.name, item.blob);
+            });
+            const zipBlob = await zip.generateAsync({ type: 'blob' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(zipBlob);
+            link.download = 'nitesh-tools-pdf-images.zip';
+            link.click();
+        }
+    </script>
+</body>
+</html>

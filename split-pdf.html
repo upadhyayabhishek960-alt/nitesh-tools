@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Split PDF - Nitesh Tools</title>
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; padding: 20px;
+        }
+   .container { 
+            max-width: 700px; margin: 0 auto; background: white; 
+            border-radius: 15px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+   .header { text-align: center; margin-bottom: 20px; }
+   .header h1 { color: #667eea; font-size: 28px; }
+   .back-btn { 
+            display: inline-block; margin-bottom: 20px; color: #667eea; 
+            text-decoration: none; font-weight: 600;
+        }
+   .upload-box { 
+            border: 3px dashed #667eea; border-radius: 10px; 
+            padding: 40px; text-align: center; cursor: pointer; margin-bottom: 20px;
+        }
+   .upload-box:hover { background: #f8f9ff; }
+   .upload-box input { display: none; }
+   .controls { display: none; margin-top: 20px; }
+   .info { padding: 15px; background: #f8f9ff; border-radius: 8px; margin: 15px 0; text-align: center; }
+   .range-input { margin: 15px 0; }
+   .range-input label { display: block; margin-bottom: 10px; font-weight: 600; }
+   .range-input input { 
+            width: 100%; padding: 12px; border: 2px solid #ddd; 
+            border-radius: 8px; font-size: 16px;
+        }
+   .page-grid { 
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); 
+            gap: 10px; margin: 20px 0;
+        }
+   .page-check { 
+            background: #f8f9ff; padding: 15px; border-radius: 8px; 
+            text-align: center; cursor: pointer; border: 2px solid transparent;
+        }
+   .page-check.selected { background: #667eea; color: white; border-color: #667eea; }
+        button { 
+            width: 100%; padding: 15px; background: #667eea; color: white; 
+            border: none; border-radius: 8px; font-size: 18px; font-weight: bold;
+            cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: #5a6fd8; }
+   .download-btn { background: #28a745!important; display: none; }
+   .loading { display: none; text-align: center; color: #667eea; font-weight: 600; margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="index.html" class="back-btn">← Back to Home</a>
+        <div class="header">
+            <h1>✂️ Split PDF</h1>
+            <p>PDF ke pages alag-alag nikalo ya range select karo</p>
+        </div>
+
+        <div class="upload-box" onclick="document.getElementById('pdfInput').click()">
+            <p style="font-size: 18px; color: #667eea;">📁 PDF Upload Karo</p>
+            <input type="file" id="pdfInput" accept=".pdf">
+        </div>
+
+        <div class="controls" id="controls">
+            <div class="info" id="pdfInfo">PDF load ho rahi hai...</div>
+            
+            <div class="range-input">
+                <label>Pages Select Karo (e.g. 1,3,5-7):</label>
+                <input type="text" id="pageRange" placeholder="1-3 ya 1,3,5">
+            </div>
+            
+            <div class="info">Ya neeche se pages pe click karo:</div>
+            <div class="page-grid" id="pageGrid"></div>
+            
+            <button onclick="splitPDF()">Split PDF</button>
+            <div class="loading" id="loading">Split ho raha hai... ⏳</div>
+            <button class="download-btn" id="downloadBtn" onclick="downloadSplit()">⬇️ Download ZIP</button>
+        </div>
+    </div>
+
+    <script>
+        let pdfDoc = null;
+        let selectedPages = new Set();
+        let splitPdfs = [];
+
+        document.getElementById('pdfInput').addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const arrayBuffer = await file.arrayBuffer();
+                pdfDoc = await PDFLib.PDFDocument.load(arrayBuffer);
+                document.getElementById('pdfInfo').textContent = `PDF loaded: ${pdfDoc.getPageCount()} pages`;
+                document.getElementById('controls').style.display = 'block';
+                renderPageGrid();
+            }
+        });
+
+        function renderPageGrid() {
+            const grid = document.getElementById('pageGrid');
+            grid.innerHTML = '';
+            for (let i = 1; i <= pdfDoc.getPageCount(); i++) {
+                const div = document.createElement('div');
+                div.className = 'page-check';
+                div.textContent = `Page ${i}`;
+                div.onclick = () => togglePage(i, div);
+                grid.appendChild(div);
+            }
+        }
+
+        function togglePage(pageNum, div) {
+            if (selectedPages.has(pageNum)) {
+                selectedPages.delete(pageNum);
+                div.classList.remove('selected');
+            } else {
+                selectedPages.add(pageNum);
+                div.classList.add('selected');
+            }
+            document.getElementById('pageRange').value = Array.from(selectedPages).sort((a,b)=>a-b).join(',');
+        }
+
+        function parseRange(rangeStr) {
+            const pages = new Set();
+            const parts = rangeStr.split(',');
+            parts.forEach(part => {
+                if (part.includes('-')) {
+                    const [start, end] = part.split('-').map(Number);
+                    for (let i = start; i <= end; i++) pages.add(i);
+                } else {
+                    pages.add(Number(part));
+                }
+            });
+            return Array.from(pages).sort((a,b)=>a-b);
+        }
+
+        async function splitPDF() {
+            const rangeStr = document.getElementById('pageRange').value;
+            let pagesToExtract = rangeStr? parseRange(rangeStr) : Array.from(selectedPages);
+            
+            if (pagesToExtract.length === 0) {
+                alert('Kam se kam 1 page select karo!');
+                return;
+            }
+
+            document.getElementById('loading').style.display = 'block';
+            splitPdfs = [];
+
+            for (const pageNum of pagesToExtract) {
+                if (pageNum < 1 || pageNum > pdfDoc.getPageCount()) continue;
+                const newPdf = await PDFLib.PDFDocument.create();
+                const [copiedPage] = await newPdf.copyPages(pdfDoc, [pageNum - 1]);
+                newPdf.addPage(copiedPage);
+                const pdfBytes = await newPdf.save();
+                splitPdfs.push({ name: `page-${pageNum}.pdf`, bytes: pdfBytes });
+            }
+
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('downloadBtn').style.display = 'block';
+        }
+
+        async function downloadSplit() {
+            const zip = new JSZip();
+            splitPdfs.forEach(pdf => {
+                zip.file(pdf.name, pdf.bytes);
+            });
+            const zipBlob = await zip.generateAsync({ type: 'blob' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(zipBlob);
+            link.download = 'nitesh-tools-split-pages.zip';
+            link.click();
+        }
+    </script>
+</body>
+</html>
